@@ -132,6 +132,17 @@ extension Message {
         join(window, before: cached, refreshMatched: false)
     }
 
+    static func overlapsHistory(_ window: [Message], cached: [Message]) -> Bool {
+        let locators = Set(cached.map(\.browserLocator))
+        let items = Set(cached.compactMap(\.itemID))
+        if window.contains(where: { locators.contains($0.browserLocator) || $0.itemID.map(items.contains) == true }) {
+            return true
+        }
+        let counts = Dictionary(grouping: cached.compactMap(\.content), by: { $0 })
+        let matches = Set(window.compactMap(\.content).filter { counts[$0]?.count == 1 })
+        return matches.count >= 2
+    }
+
     static func appendLatest(_ window: [Message], to cached: [Message]) -> [Message]? {
         var seen = Set<String>()
         let incoming = window.filter { seen.insert($0.id).inserted }
@@ -315,6 +326,9 @@ final class InstagramBrowser {
             }
             _ = try await command("Page.enable")
             _ = try await command("Network.enable", ["maxTotalBufferSize": 4_000_000, "maxResourceBufferSize": 600_000])
+            try Task.checkCancellation()
+            _ = try await devTools.call("Target.activateTarget", ["targetId": id])
+            guard opening == generation else { throw SessionError.paused }
             let result = try await command("Page.navigate", ["url": url.absoluteString])
             if let error = result["errorText"] as? String { throw SessionError.protocolError(error) }
         } catch {
@@ -784,23 +798,34 @@ final class InstagramBrowser {
 
     func stickers(matching search: String, thread: String) async throws -> [StickerOption] {
         let open = try threadExpression(thread, "openStickers()")
-        guard try await evaluate(open) as? Bool == true else {
-            throw SessionError.unavailable("Instagram 스티커 선택기를 열 수 없습니다.")
-        }
         let options = try threadExpression(thread, "stickerOptions()")
-        for _ in 0..<12 {
-            try await Task.sleep(for: .milliseconds(120))
-            guard let initial = try await evaluate(options) as? [Fields] else { continue }
-            if search.isEmpty, !initial.isEmpty, !stickerSearchWasSet { return try decodeStickers(initial) }
-            let query = try javaScriptLiteral(search)
-            let update = try threadExpression(thread, "searchStickers(\(query))")
-            if try await evaluate(update) as? Bool == true {
-                stickerSearchWasSet = !search.isEmpty
-                try await Task.sleep(for: .milliseconds(650))
-                if let results = try await evaluate(options) as? [Fields] { return try decodeStickers(results) }
+        let query = try javaScriptLiteral(search)
+        let update = try threadExpression(thread, "searchStickers(\(query))")
+        var didSearch = false
+        var hadPicker = false
+        var lastOpen: ContinuousClock.Instant?
+        for _ in 0..<24 {
+            try await Task.sleep(for: .milliseconds(150))
+            guard let current = try await evaluate(options) as? [Fields] else {
+                if lastOpen.map({ ContinuousClock.now - $0 >= .seconds(1) }) ?? true,
+                   try await evaluate(open) as? Bool == true {
+                    lastOpen = .now
+                }
+                didSearch = false
+                continue
             }
-            if search.isEmpty { return try decodeStickers(initial) }
+            hadPicker = true
+            if !didSearch, !search.isEmpty || stickerSearchWasSet {
+                if try await evaluate(update) as? Bool == true {
+                    stickerSearchWasSet = !search.isEmpty
+                    didSearch = true
+                    try await Task.sleep(for: .milliseconds(500))
+                }
+                continue
+            }
+            if !current.isEmpty { return try decodeStickers(current) }
         }
+        if hadPicker, didSearch || search.isEmpty { return [] }
         throw SessionError.unavailable("Instagram 스티커 목록을 읽을 수 없습니다.")
     }
 
@@ -814,7 +839,7 @@ final class InstagramBrowser {
         let key = try javaScriptLiteral(option.id)
         let select = try threadExpression(thread, "chooseSticker(\(key))")
         try Task.checkCancellation()
-        guard try await evaluate(select) as? Bool == true else {
+        guard try await clickPageControl(select) else {
             throw SessionError.unavailable("스티커 목록이 바뀌었습니다. 다시 선택해 주세요.")
         }
     }

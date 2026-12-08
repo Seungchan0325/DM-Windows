@@ -191,7 +191,6 @@ final class InboxModel: ObservableObject {
             do {
                 let first = messages.first?.id
                 _ = try await browser.scrollHistory(thread: thread, to: historyCursor)
-                let cachedLocators = Set(confirmedMessages.map(\.browserLocator))
                 var lastAligned: Double?
                 var step = 0.55
                 var soughtOlder = 0
@@ -206,7 +205,7 @@ final class InboxModel: ObservableObject {
                         guard result.thread == thread, selectedThread == thread else { return }
                         guard let earlier = Message.prependHistory(result.messages, to: confirmedMessages) else {
                             aligned = nil
-                            containsCachedRows = result.messages.contains { cachedLocators.contains($0.browserLocator) }
+                            containsCachedRows = Message.overlapsHistory(result.messages, cached: confirmedMessages)
                             continue
                         }
                         aligned = result
@@ -222,7 +221,10 @@ final class InboxModel: ObservableObject {
                         if result.historyOffset + 1 < result.historyExtent { break }
                     }
                     guard let aligned else {
-                        if let lastAligned, step > 0.15 {
+                        if containsCachedRows, !searchingNewer,
+                           try await browser.scrollHistory(thread: thread, step: 0.55) {
+                            continue
+                        } else if let lastAligned, step > 0.15 {
                             step /= 2
                             _ = try await browser.scrollHistory(thread: thread, to: lastAligned)
                             guard try await browser.scrollHistory(thread: thread, step: step) else { return }

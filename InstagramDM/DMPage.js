@@ -17,7 +17,7 @@
             return url.protocol === 'https:' && !url.username && !url.password && trusted ? url.href : null;
         } catch { return null; }
     };
-    const mediaURL = (value) => allowedURL(value, ['instagram.com', 'cdninstagram.com', 'fbcdn.net']);
+    const mediaURL = (value) => allowedURL(value, ['instagram.com', 'cdninstagram.com', 'fbcdn.net', 'cdn.fbsbx.com']);
     const instagramURL = (value) => allowedURL(value, ['instagram.com']);
     const imageURL = (img) => mediaURL(img?.currentSrc || img?.src || img?.getAttribute('src'));
     const profileLabel = (value) => value?.match(/^(.+?)님의 프로필 사진$/)?.[1]
@@ -284,7 +284,7 @@
     };
 
     const reactionBar = '[data-message-reactions], [data-reactions], [data-reaction-emoji]';
-    const reactionLabel = /(?:react(?:ion|ed|s)?\b|반응)/i;
+    const reactionLabel = /(?:react(?:ion|ed|s)?\b|반응|공감)/i;
     const reactionAction = /^(?:react(?: to (?:this |the )?message)?|add (?:a )?reaction|emoji reaction|(?:이모지로 )?반응(?: 추가|하기| 남기기)?|공감(?:하기)?)$/i;
     const replyAction = /^(?:reply(?: to (?:this |the )?message)?|답장(?:하기| 보내기)?)$/i;
     const quoteMarkup = '[data-replied-to], [data-reply-quote]';
@@ -302,17 +302,28 @@
     const actionControls = controls + ', [tabindex="0"]';
     const pickerControls = actionControls + ', [role="menuitemradio"], [role="menuitemcheckbox"], [role="gridcell"], [data-emoji]';
     const controlLabel = (node) => label(node) || node.title || text(node.querySelector('svg title')) || label(node.querySelector('svg, img')) || text(node);
+    const messageActionLabel = (node) => controlLabel(node)
+        .replace(/^.{1,100}?님의 메시지에(?: 대한)?\s+/, '')
+        .replace(/^(reply|react) to .{1,100}?[’']s message$/i, '$1');
     const actionVisible = (node) => visible(node) && node.checkVisibility({ opacityProperty: true, visibilityProperty: true });
     const isReactionSummary = (node) => node.matches(reactionBar)
         || (reactionLabel.test(controlLabel(node)) && emojiIn(node).length > 0);
+    const emojiBadge = (node) => emojiIn(node).length > 0
+        && /^[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\p{Number}\p{Mark}\u200D\s]*$/u.test(text(node));
 
     const messageReactions = (row, content) => {
         const parent = row.parentElement;
         const scope = parent && all(messageNodes, parent).filter(node => !node.closest('[aria-hidden="true"]')
             && !row.contains(node)).length === 0 ? parent : row;
         const summaries = all(controls + ', ' + reactionBar, scope).filter(node =>
-            isReactionSummary(node) || (!content.contains(node) && emojiIn(node).length > 0
-                && /^[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\p{Number}\p{Mark}\u200D\s]*$/u.test(text(node))));
+            isReactionSummary(node) || (!content.contains(node) && emojiBadge(node)));
+        for (let message = row, depth = 0; message.parentElement && depth < 4; message = message.parentElement, depth++) {
+            const badge = message.nextElementSibling;
+            if (badge && visible(badge) && !badge.matches(messageNodes) && !badge.querySelector(messageNodes) && emojiBadge(badge)) {
+                summaries.push(badge);
+            }
+            if (message.parentElement.matches('[role="group"]')) break;
+        }
         const found = new Map();
         for (const node of summaries) {
             if (summaries.some(child => child !== node && node.contains(child))) continue;
@@ -320,7 +331,7 @@
             const count = Number(node.getAttribute('data-count') || /(?:^\D*(\d+)\s*(?:reactions?|반응|명)|(?:reactions?|반응)\s*(\d+)|(\d+)\s*$)/i
                 .exec(controlLabel(node))?.slice(1).find(Boolean) || 0);
             const own = node.getAttribute('data-own') === 'true' || node.getAttribute('aria-pressed') === 'true'
-                || /(?:remove (?:your )?reaction|내 반응|반응 (?:취소|삭제))/i.test(controlLabel(node));
+                || /(?:remove (?:your )?reaction|(?:내|나의) (?:반응|공감)|(?:반응|공감) (?:취소|삭제)|회원님이 .*(?:공감|반응))/i.test(controlLabel(node));
             for (const emoji of emojis) {
                 const display = emoji === '❤' ? '❤️' : emoji;
                 const previous = found.get(display);
@@ -337,8 +348,8 @@
         const clone = content.cloneNode(true);
         all('[data-igd-message-actions-hidden], time, script, style, ' + reactionBar + ', ' + quoteMarkup + ', ' + sendingLabel, clone)
             .forEach(node => node.remove());
-        all(controls, clone).filter(node => isReactionSummary(node) || reactionAction.test(controlLabel(node))
-            || replyAction.test(controlLabel(node))).forEach(node => node.remove());
+        all(controls, clone).filter(node => isReactionSummary(node) || reactionAction.test(messageActionLabel(node))
+            || replyAction.test(messageActionLabel(node))).forEach(node => node.remove());
         all(receiptLabels, clone).filter(node => readReceipt(node).seen).forEach(node => node.remove());
         all('br', clone).forEach(node => node.replaceWith(document.createTextNode('\n')));
         return text(clone);
@@ -346,10 +357,24 @@
 
     const messageQuote = (row) => {
         const container = row.querySelector(quoteMarkup);
-        if (!container) return null;
-        const excerpt = text(container.querySelector('[data-quote-text], [data-reply-text]')) || text(container);
-        const author = container.getAttribute('data-quote-author') || text(container.querySelector('[data-quote-author]'));
-        return excerpt && author ? { author, excerpt } : null;
+        if (container) {
+            const excerpt = text(container.querySelector('[data-quote-text], [data-reply-text]')) || text(container);
+            const author = container.getAttribute('data-quote-author') || text(container.querySelector('[data-quote-author]'));
+            if (excerpt && author) return { author, excerpt };
+        }
+        let message = row;
+        for (let depth = 0; message.parentElement && depth < 5; depth++, message = message.parentElement) {
+            const quoted = message.previousElementSibling;
+            const caption = quoted?.previousElementSibling;
+            if (!quoted || !caption || quoted.matches(messageNodes) || quoted.querySelector(messageNodes)) continue;
+            const captionText = text(caption);
+            const author = captionText.match(/^.{1,100}?(?:이|가)\s+(.{1,80}?)에게 보낸 답장$/)?.[1]
+                || captionText.match(/^(?:You|.{1,100}?) replied to (.{1,80}?)$/i)?.[1];
+            const excerpt = text(quoted) || (quoted.querySelector('img, video, audio') ? '미디어' : '');
+            if (author && excerpt) return { author: /^(?:회원님|you)$/i.test(author) ? '나' : author, excerpt };
+            if (message.parentElement.matches('[role="group"]')) break;
+        }
+        return null;
     };
 
     const parseMessages = (list, hasDedicatedList, people, historyOffset = 0, includeControls = false) => {
@@ -364,6 +389,7 @@
             }
             return true;
         }).map(row => ({ row, rect: row.getBoundingClientRect() }))
+            .filter(({ rect }) => rect.width > 0 && rect.height > 0)
             .sort((a, b) => a.rect.top - b.rect.top);
         // Instagram virtualizes the transcript. If a variant retains a long transcript, keep
         // a bounded window centered near the browser's current scroll position.
@@ -471,7 +497,7 @@
             if (all(messageNodes, scope).some(node => node !== message.row && !message.row.contains(node)
                 && !node.contains(message.row))) return null;
             const matching = innermostControls(all(actionControls, scope)
-                .filter(node => actionVisible(node) && pattern.test(controlLabel(node))));
+                .filter(node => actionVisible(node) && pattern.test(messageActionLabel(node))));
             const available = matching.map(node => ({ node, point: pointerPoint(node) })).filter(option => option.point);
             if (available.length === 1) return { message, ...available[0] };
             if (available.length > 1) return null;
@@ -531,7 +557,7 @@
 
     const reactionsFor = (reference) => findMessage(reference)?.parsedReactions ?? null;
 
-    const moreMessageActions = /^(?:(?:more|message)(?: menu| options| actions)?|options|(?:메시지 )?(?:더 보기|더보기|옵션|추가 옵션))$/i;
+    const moreMessageActions = /^(?:(?:more|message)(?: menu| options| actions)?|options|(?:메시지 )?(?:더 보기|더보기|옵션(?: 더 보기)?|추가 옵션))$/i;
     const optionSurfaces = '[role="menu"], [role="dialog"], [role="alertdialog"], dialog, [data-message-options]';
     const optionControls = actionControls + ', [role="menuitemradio"], [role="menuitemcheckbox"], [role="radio"], '
         + '[role="checkbox"], input[type="checkbox"], input[type="radio"], label[for]';
@@ -540,6 +566,8 @@
     const destructiveOption = /^(?:unsend\b|delete\b|remove\b|report\b|(?:메시지 )?(?:전송 취소|보내기 취소|삭제|신고))/i;
     const editOption = /^(?:edit(?: message)?|(?:메시지 )?수정(?:하기)?)$/i;
     const saveEditOption = /^(?:save(?: changes)?|done|edit(?: message)?|(?:수정 |변경사항 )?저장|수정(?: 완료)?|완료)$/i;
+    const editingComposer = /^(?:edit message|메시지 수정)$/i;
+    const sendEditOption = /^(?:send|보내기|전송)$/i;
     const closeOption = /^(?:cancel(?: edit)?|close|(?:수정 )?취소|닫기)$/i;
     const explicitOptionLabel = (node) => label(node) || text(document.getElementById(node.getAttribute('aria-labelledby')))
         || text(node.labels?.[0]);
@@ -561,7 +589,7 @@
         const point = action?.point ?? (message && pointerPoint(message.content, historyArea()?.getBoundingClientRect()));
         if (!message || !point) return null;
         window.__instagramDMMessageOptions = {
-            path: location.pathname, row: message.row, initial: initialOptions(),
+            path: location.pathname, row: message.row, originalBody: message.body, initial: initialOptions(),
             linkedMenu: action?.node.getAttribute('aria-controls'), ids: new WeakMap(), selection: new Map(), fields: new Map()
         };
         return point;
@@ -575,14 +603,23 @@
     const inlineEditor = (state) => {
         if (!state.editing) return null;
         const list = messageList();
-        const fields = [composer(), ...all(optionFields, state.row)].filter(node => node && optionAvailable(node));
+        const activeComposer = composer();
+        const fields = [activeComposer, ...all(optionFields, state.row)].filter(node => node && optionAvailable(node));
         for (const field of fields) {
-            for (let scope = field.parentElement, depth = 0; scope && depth < 5; scope = scope.parentElement, depth++) {
+            const usesComposer = field === activeComposer;
+            if (usesComposer && (!editingComposer.test(optionLabel(field))
+                || (field !== state.editField && messageText(field) !== state.originalBody))) continue;
+            for (let scope = field.parentElement, depth = 0; scope && depth < 8; scope = scope.parentElement, depth++) {
                 if (scope === document.body || scope.contains(list) || scope === list) break;
-                const buttons = all(optionControls, scope).filter(node => actionVisible(node) && !state.initial.has(node));
-                const save = buttons.find(node => saveEditOption.test(optionLabel(node)));
+                const buttons = all(optionControls, scope).filter(node => actionVisible(node)
+                    && (usesComposer || !state.initial.has(node)));
+                const save = buttons.find(node => saveEditOption.test(optionLabel(node))
+                    || (usesComposer && sendEditOption.test(optionLabel(node))));
                 const cancel = buttons.find(node => closeOption.test(optionLabel(node)));
-                if (save && cancel) return { scope, field, save, cancel };
+                if (save && cancel) {
+                    state.editField = field;
+                    return { scope, field, save, cancel };
+                }
             }
         }
         return null;
@@ -640,7 +677,7 @@
         const controls = editor ? [editor.save, editor.cancel] : all(optionControls, surface);
         const options = innermostControls(controls.filter(node => optionAvailable(node)
             && !node.matches(optionFields) && !optionAvailable(node.control) && optionLabel(node))).map(node => {
-            const label = optionLabel(node);
+            const label = editor?.save === node && sendEditOption.test(optionLabel(node)) ? '저장' : optionLabel(node);
             const id = optionID(state, node, label);
             const selected = node.checked || node.control?.checked
                 || node.getAttribute('aria-checked') === 'true' || node.getAttribute('aria-pressed') === 'true';
@@ -720,7 +757,7 @@
     };
     const composerReady = (reply, focus = false) => {
         const field = composer();
-        if (!field || !!replyContext() !== reply) return false;
+        if (!field || editingComposer.test(optionLabel(field)) || !!replyContext() !== reply) return false;
         if (focus) {
             if (text(field)) return false;
             field.focus();
@@ -819,7 +856,7 @@
         return true;
     };
     const stickerImageURL = (image) => allowedURL(image.currentSrc || image.src,
-        ['instagram.com', 'cdninstagram.com', 'fbcdn.net', 'giphy.com', 'tenor.com']);
+        ['instagram.com', 'cdninstagram.com', 'fbcdn.net', 'cdn.fbsbx.com', 'giphy.com', 'tenor.com']);
     const stickerChoices = () => {
         const picker = stickerPicker();
         if (!picker) return null;
@@ -847,9 +884,7 @@
     };
     const chooseSticker = (id) => {
         const sticker = stickerChoices()?.find(item => item.id === id);
-        if (!sticker || !sticker.control.isConnected) return false;
-        sticker.control.click();
-        return true;
+        return sticker?.control.isConnected ? pointerPoint(sticker.control) : null;
     };
 
     const activateAttachment = (messageID, attachmentID, attachmentPath) => {
