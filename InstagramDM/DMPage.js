@@ -481,8 +481,12 @@
     const revealMessage = (reference) => {
         const message = findMessage(reference);
         if (!message) return null;
-        message.row.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-        const viewport = historyArea()?.getBoundingClientRect();
+        const area = historyArea();
+        const initial = area?.getBoundingClientRect();
+        const rect = message.row.getBoundingClientRect();
+        const nearTop = initial && rect.top < initial.top + Math.min(280, initial.height / 2);
+        message.row.scrollIntoView({ block: nearTop ? 'center' : 'nearest', behavior: 'instant' });
+        const viewport = area?.getBoundingClientRect();
         return pointerPoint(message.content, viewport) || pointerPoint(message.row, viewport);
     };
 
@@ -519,6 +523,7 @@
         && (opened.row === message.row || (opened.itemID && opened.itemID === message.itemID));
     const newReactionControl = (node, opened, row) => actionVisible(node) && !opened.existing.has(node)
         && (!messageList()?.contains(node) || row.parentElement?.contains(node))
+        && !threadList()?.contains(node) && !node.closest('nav, [role="navigation"], [data-pagelet="IGDComposerForCannes"]')
         && !node.closest('[data-message-reactions], [data-reactions]');
     const reactionNames = {
         '❤': /heart|love|하트|사랑/i, '😂': /tears of joy|laugh|웃음|기쁨/i,
@@ -547,12 +552,24 @@
         if (!ownsReactionMenu(message, opened)) return null;
         const buttons = innermostControls(all(actionControls).filter(node => {
             return newReactionControl(node, opened, message.row)
-                && /^(?:more(?: reactions| emojis)?|(?:add|choose|pick) (?:an? )?emoji|customi[sz]e(?: reactions)?|(?:이모지|이모티콘|반응) 더 보기|더 많은 (?:반응|이모지|이모티콘)|더 보기|추가|plus|\+)$/i
+                && /^(?:more(?: reactions| emojis)?|(?:add|choose|pick|select) (?:an? )?emoji|customi[sz]e(?: reactions)?|(?:이모지|이모티콘|반응) (?:더 보기|선택)|더 많은 (?:반응|이모지|이모티콘)|더 보기|추가|plus|\+)$/i
                     .test(controlLabel(node));
         })).map(node => pointerPoint(node)).filter(Boolean);
         if (buttons.length !== 1) return null;
         opened.existing = new Set(all(pickerControls).filter(actionVisible));
         return buttons[0];
+    };
+
+    const searchReactions = (reference, query) => {
+        const message = findMessage(reference);
+        const opened = window.__instagramDMReactionMenu;
+        if (!ownsReactionMenu(message, opened)) return false;
+        const field = all('input[type="search"]').find(node => newReactionControl(node, opened, message.row)
+            && /^(?:search emojis?|이모티콘 검색|이모지 검색)$/i.test(label(node) || node.placeholder));
+        if (!field) return false;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, query);
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        return true;
     };
 
     const reactionsFor = (reference) => findMessage(reference)?.parsedReactions ?? null;
@@ -962,7 +979,7 @@
 
     return {
         snapshot, composer, activateConversation, activateAttachment, scrollInbox, scrollHistory, notificationInbox,
-        revealMessage, openReactions, chooseReaction, expandReactions, reactionsFor,
+        revealMessage, openReactions, chooseReaction, expandReactions, searchReactions, reactionsFor,
         openMessageOptions, messageOptions, messageOptionControl, focusMessageOptionField, hasMessageOptions, clearMessageOptions,
         beginReply, composerReady, cancelReply, composerMediaInput, openMediaInput, mediaSendState,
         openStickers, stickerOptions, searchStickers, chooseSticker,

@@ -635,8 +635,11 @@ final class InstagramBrowser {
         guard opened else { throw SessionError.unavailable("Instagram 반응 메뉴를 열 수 없습니다.") }
         let select = try threadExpression(thread, "chooseReaction(\(target), \(choice))")
         let expand = try threadExpression(thread, "expandReactions(\(target))")
+        let name = emoji.unicodeScalars.first?.properties.name?.lowercased()
+        let search = try threadExpression(thread, "searchReactions(\(target), \(javaScriptLiteral(name ?? emoji)))")
         var expanded = false
-        for attempt in 0..<12 {
+        var searched = false
+        for attempt in 0..<30 {
             try await Task.sleep(for: .milliseconds(100))
             if try await clickPageControl(select) {
                 let current = try threadExpression(thread, "reactionsFor(\(target))")
@@ -653,6 +656,8 @@ final class InstagramBrowser {
             }
             if attempt >= 2, !expanded {
                 expanded = try await clickPageControl(expand)
+            } else if expanded, !searched {
+                searched = try await evaluate(search) as? Bool == true
             }
         }
         throw SessionError.unavailable("Instagram 반응 메뉴에서 이모지를 선택할 수 없습니다.")
