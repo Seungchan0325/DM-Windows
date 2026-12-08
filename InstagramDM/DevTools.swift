@@ -4,16 +4,17 @@ import Foundation
 typealias Fields = [String: Any]
 
 enum SessionError: LocalizedError {
-    case browserMissing, disconnected, timedOut(String), protocolError(String), paused, unavailable(String)
+    case browserMissing, disconnected, timedOut(String), protocolError(String), paused
+    case unavailable(LocalizedStringResource)
 
     var errorDescription: String? {
         switch self {
-        case .browserMissing: return "Chromium 실행 파일을 찾을 수 없습니다."
-        case .disconnected: return "Chromium 연결이 종료됐습니다."
-        case .timedOut(let command): return "Chromium 응답 시간이 초과됐습니다 (\(command))."
+        case .browserMissing: return AppLanguage.current.text("Could not find the Chromium executable.")
+        case .disconnected: return AppLanguage.current.text("The Chromium connection closed.")
+        case .timedOut(let command): return AppLanguage.current.text("Chromium timed out (\(command)).")
         case .protocolError(let message): return message
-        case .paused: return "InstagramDM 창이 활성화되면 다시 연결합니다."
-        case .unavailable(let message): return message
+        case .paused: return AppLanguage.current.text("InstagramDM will reconnect when its window is active.")
+        case .unavailable(let message): return AppLanguage.current.text(message)
         }
     }
 }
@@ -125,7 +126,9 @@ final class DevTools {
             if let id = message["id"] as? Int {
                 guard let reply = pending.removeValue(forKey: id) else { continue }
                 if let error = message["error"] as? Fields {
-                    reply.resume(throwing: SessionError.protocolError(error["message"] as? String ?? "Chromium 명령 오류"))
+                    let message = error["message"] as? String
+                    reply.resume(throwing: message.map(SessionError.protocolError)
+                        ?? SessionError.unavailable("Chromium command failed."))
                 } else {
                     reply.resume(returning: message["result"] as? Fields ?? [:])
                 }

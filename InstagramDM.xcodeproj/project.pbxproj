@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		7D7780655CAD4317A7B773A4 /* AppLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D7780655CAD4317A7B773A3 /* AppLanguage.swift */; };
+		7D7780655CAD4317A7B773A6 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 7D7780655CAD4317A7B773A5 /* Localizable.xcstrings */; };
 		7D7780655CAD4317A7B773A2 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7D7780655CAD4317A7B773A1 /* Assets.xcassets */; };
 		15D31D0A3E8B48CE97E492E6 /* MessageOptionsPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A18224FE960740DA88127E07 /* MessageOptionsPanel.swift */; };
 		2291864D4B3BD516C7688ED6 /* InboxModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FF62FA085E2CEB569474848 /* InboxModel.swift */; };
@@ -21,6 +23,8 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		7D7780655CAD4317A7B773A3 /* AppLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLanguage.swift; sourceTree = "<group>"; };
+		7D7780655CAD4317A7B773A5 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		7D7780655CAD4317A7B773A1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A18224FE960740DA88127E07 /* MessageOptionsPanel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MessageOptionsPanel.swift; sourceTree = "<group>"; };
 		04168DCD957A9AAC65D8D6B7 /* InstagramDMApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InstagramDMApp.swift; sourceTree = "<group>"; };
@@ -75,6 +79,8 @@
 		6C61C62F4804D3E2157A7014 /* InstagramDM */ = {
 			isa = PBXGroup;
 			children = (
+				7D7780655CAD4317A7B773A3 /* AppLanguage.swift */,
+				7D7780655CAD4317A7B773A5 /* Localizable.xcstrings */,
 				7D7780655CAD4317A7B773A1 /* Assets.xcassets */,
 				162863E2E4DE702165DB7D79 /* DMPage.js */,
 				49007E99F2611CF08666D4B8 /* DevTools.swift */,
@@ -133,6 +139,7 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
+				ko,
 				Base,
 			);
 			mainGroup = 223007F676734109F0FFD24A;
@@ -153,6 +160,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				7D7780655CAD4317A7B773A2 /* Assets.xcassets in Resources */,
+				7D7780655CAD4317A7B773A6 /* Localizable.xcstrings in Resources */,
 				F8D1E690099BED5E700FB800 /* DMPage.js in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -164,6 +172,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7D7780655CAD4317A7B773A4 /* AppLanguage.swift in Sources */,
 				15D31D0A3E8B48CE97E492E6 /* MessageOptionsPanel.swift in Sources */,
 				945E7CBE25CD47A478F6F936 /* DevTools.swift in Sources */,
 				2291864D4B3BD516C7688ED6 /* InboxModel.swift in Sources */,

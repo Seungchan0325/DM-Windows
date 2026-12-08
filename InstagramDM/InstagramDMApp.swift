@@ -5,25 +5,88 @@ import UserNotifications
 @main
 struct InstagramDMApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @AppStorage(AppLanguage.preferenceKey) private var savedLanguage: String?
+    @State private var showingLanguageSettings = false
+
+    private var language: AppLanguage? { savedLanguage.flatMap(AppLanguage.init(rawValue:)) }
 
     var body: some Scene {
         Window("InstagramDM", id: "inbox") {
-            InboxView(model: delegate.model)
-                .frame(minWidth: 700, minHeight: 470)
-                .background(WindowObserver(model: delegate.model))
+            Group {
+                if let language {
+                    InboxView(model: delegate.model)
+                        .background(WindowObserver(model: delegate.model))
+                        .environment(\.locale, language.locale)
+                        .sheet(isPresented: $showingLanguageSettings) {
+                            LanguagePicker(selection: language, isFirstLaunch: false, apply: saveLanguage)
+                        }
+                } else {
+                    LanguagePicker(selection: .system, isFirstLaunch: true, apply: saveLanguage)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .frame(minWidth: 700, minHeight: 470)
         }
         .defaultSize(width: 900, height: 620)
         .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(after: .appInfo) {
-                Button("Instagram 로그인") { delegate.model.login() }
-                Button("Chromium 선택…") { delegate.model.chooseBrowser() }
+                let selectedLanguage = language ?? .system
+                Button(selectedLanguage.text("Language…")) { showingLanguageSettings = true }
+                    .disabled(language == nil)
+                Button(selectedLanguage.text("Log In to Instagram")) { delegate.model.login() }
+                    .disabled(language == nil)
+                Button(selectedLanguage.text("Choose Chromium…")) { delegate.model.chooseBrowser() }
+                    .disabled(language == nil)
             }
             CommandGroup(after: .toolbar) {
-                Button("새로 고침") { delegate.model.reload() }
+                Button((language ?? .system).text("Refresh")) { delegate.model.reload() }
+                    .disabled(language == nil)
                     .keyboardShortcut("r")
             }
         }
+    }
+
+    private func saveLanguage(_ choice: AppLanguage) {
+        savedLanguage = choice.rawValue
+        showingLanguageSettings = false
+    }
+}
+
+private struct LanguagePicker: View {
+    @Environment(\.dismiss) private var dismiss
+    @State var selection: AppLanguage
+    let isFirstLaunch: Bool
+    let apply: (AppLanguage) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("Choose a Language")
+                .font(.title2.weight(.semibold))
+            Picker("App Language", selection: $selection) {
+                Text("System Language").tag(AppLanguage.system)
+                Text(verbatim: "한국어").tag(AppLanguage.korean)
+                Text(verbatim: "English").tag(AppLanguage.english)
+            }
+            .pickerStyle(.radioGroup)
+            .labelsHidden()
+
+            HStack {
+                Spacer()
+                if isFirstLaunch {
+                    Button("Continue") { apply(selection) }
+                        .keyboardShortcut(.defaultAction)
+                } else {
+                    Button("Cancel") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
+                    Button("Save") { apply(selection) }
+                        .keyboardShortcut(.defaultAction)
+                }
+            }
+        }
+        .frame(width: 290)
+        .padding(28)
+        .environment(\.locale, selection.locale)
     }
 }
 

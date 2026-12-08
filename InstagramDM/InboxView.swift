@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 struct InboxView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openURL) private var openURL
+    @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var model: InboxModel
     @State private var search = ""
@@ -19,6 +20,7 @@ struct InboxView: View {
     @State private var showsStickers = false
     @State private var showConnection = false
     @State private var lastAutomaticPage: String?
+    @State private var conversationRevealOrder: [String: Int] = [:]
     @State private var hoveredConversation: String?
     @State private var hoveredMessage: String?
     @FocusState private var focusedMessage: String?
@@ -36,15 +38,27 @@ struct InboxView: View {
         model.state == .connecting && model.selected != nil && !model.hasCurrentTranscript
     }
 
+    private var isConnectingOnLaunch: Bool { model.state == .connecting && model.openingInbox }
+    private var isLoadingInbox: Bool { model.state == .connecting && model.snapshot == nil }
+
     var body: some View {
-        VStack(spacing: 0) {
-            windowHeader
-            panelRule
-            HSplitView {
-                sidebar.frame(minWidth: 228, idealWidth: 266, maxWidth: 310)
-                detail.frame(minWidth: 435, maxWidth: .infinity, maxHeight: .infinity)
+        ZStack {
+            if isConnectingOnLaunch {
+                InstagramConnectionScreen(palette: palette)
+                    .transition(.opacity)
+            } else {
+                VStack(spacing: 0) {
+                    windowHeader
+                    panelRule
+                    HSplitView {
+                        sidebar.frame(minWidth: 228, idealWidth: 266, maxWidth: 310)
+                        detail.frame(minWidth: 435, maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                }
+                .transition(.opacity)
             }
         }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.20), value: isConnectingOnLaunch)
         .background(palette.chrome)
         .ignoresSafeArea(.container, edges: .top)
         .foregroundStyle(palette.text)
@@ -69,6 +83,12 @@ struct InboxView: View {
             reactionPickerMessage = nil
             contextMenuMessage = nil
         }
+        .onReceive(model.$conversations) { incoming in
+            guard !reduceMotion, search.isEmpty, model.conversations.isEmpty || model.loadingMore else { return }
+            let existing = Set(model.conversations.map(\.id))
+            let arrivals = incoming.lazy.filter { !existing.contains($0.id) }.prefix(8)
+            conversationRevealOrder = Dictionary(uniqueKeysWithValues: arrivals.enumerated().map { ($0.element.id, $0.offset) })
+        }
     }
 
     private var windowHeader: some View {
@@ -86,16 +106,16 @@ struct InboxView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("연결 상태")
-            .help("연결 상태")
+            .accessibilityLabel("Connection Status")
+            .help("Connection Status")
             .popover(isPresented: $showConnection, arrowEdge: .top) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("연결 상태").font(.headline)
+                    Text("Connection Status").font(.headline)
                     Text(status).foregroundStyle(.secondary)
-                    LabeledContent("macOS 알림", value: model.notificationStatus)
-                    LabeledContent("DM 응답", value: model.network.responses.formatted())
-                    LabeledContent("수신 WebSocket 프레임", value: model.network.incomingFrames.formatted())
-                    Button("Instagram 로그인") { model.login(); showConnection = false }
+                    LabeledContent("macOS Notifications") { Text(notificationStatus) }
+                    LabeledContent("DM Responses", value: model.network.responses.formatted(.number.locale(locale)))
+                    LabeledContent("WebSocket Frames Received", value: model.network.incomingFrames.formatted(.number.locale(locale)))
+                    Button("Log In to Instagram") { model.login(); showConnection = false }
                         .disabled(model.state == .needsBrowser || model.state == .authenticating)
                 }
                 .padding(18)
@@ -112,10 +132,10 @@ struct InboxView: View {
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 13) {
-                Text("받은 메시지").font(.system(size: 23, weight: .semibold))
+                Text("Inbox").font(.system(size: 23, weight: .semibold))
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").foregroundStyle(palette.muted)
-                    TextField("대화 검색", text: $search).textFieldStyle(.plain)
+                    TextField("Search Conversations", text: $search).textFieldStyle(.plain)
                 }
                 .padding(.horizontal, 9)
                 .frame(height: 34)
@@ -137,35 +157,36 @@ struct InboxView: View {
                         }
                         .disabled(model.state != .ready)
                         .accessibilityAddTraits(model.selected == conversation.id ? [.isSelected] : [])
-                        .transition(reduceMotion ? .identity : .conversationArrival)
+                        .transition(conversationTransition(for: conversation.id))
                     }
-                    if search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                       model.canLoadMore || model.loadingMore {
-                        Button { model.loadMore() } label: {
-                            if model.loadingMore {
-                                ProgressView().controlSize(.small)
-                            } else {
-                                Text("대화 더 불러오기").font(.caption)
+                    if isLoadingInbox && model.conversations.isEmpty {
+                        InboxWireframe(count: 7, palette: palette)
+                    } else if search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        if model.loadingMore {
+                            InboxWireframe(count: 3, palette: palette)
+                        } else if model.canLoadMore {
+                            Button("Load More Conversations") { model.loadMore() }
+                                .font(.caption)
+                                .buttonStyle(.borderless)
+                            .disabled(model.state != .ready)
+                            .frame(maxWidth: .infinity, minHeight: 34)
+                            .task(id: pagingTrigger) {
+                                guard !model.loadingMore, model.state == .ready, model.isFocused,
+                                      let tail = model.conversations.last?.id, tail != lastAutomaticPage else { return }
+                                lastAutomaticPage = tail
+                                model.loadMore()
                             }
-                        }
-                        .buttonStyle(.borderless)
-                        .disabled(model.loadingMore || model.state != .ready)
-                        .frame(maxWidth: .infinity, minHeight: 34)
-                        .task(id: pagingTrigger) {
-                            guard !model.loadingMore, model.state == .ready, model.isFocused,
-                                  let tail = model.conversations.last?.id, tail != lastAutomaticPage else { return }
-                            lastAutomaticPage = tail
-                            model.loadMore()
                         }
                     }
                     if filtered.isEmpty && model.state == .ready {
-                        Text(search.isEmpty ? "표시할 대화가 없습니다" : "검색 결과가 없습니다")
+                        let title: LocalizedStringKey = search.isEmpty ? "No conversations to display" : "No search results"
+                        Text(title)
                             .font(.callout).foregroundStyle(.secondary).padding(.top, 20)
                     }
                 }
                 .padding(.horizontal, 9)
-                .animation(reduceMotion || model.loadingMore ? nil : .messageArrival,
-                           value: model.conversations.first?.id)
+                .animation(reduceMotion ? nil : .messageArrival, value: model.conversations.count)
+                .animation(reduceMotion || model.loadingMore ? nil : .messageArrival, value: model.conversations.first?.id)
             }
             panelRule
             HStack(spacing: 7) {
@@ -174,7 +195,7 @@ struct InboxView: View {
                 Spacer()
                 Button { model.reload() } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.borderless)
-                    .help("새로 고침")
+                    .help("Refresh")
             }
             .font(.caption)
             .foregroundStyle(palette.muted)
@@ -184,14 +205,22 @@ struct InboxView: View {
     }
 
     private var pagingTrigger: PagingTrigger {
-        PagingTrigger(lastID: model.conversations.last?.id, loading: model.loadingMore,
+        PagingTrigger(lastID: model.conversations.last?.id,
                       ready: model.state == .ready && model.isFocused)
     }
 
     private struct PagingTrigger: Equatable {
         let lastID: String?
-        let loading: Bool
         let ready: Bool
+    }
+
+    private func conversationTransition(for id: String) -> AnyTransition {
+        if reduceMotion { return .identity }
+        guard search.isEmpty, let wave = conversationRevealOrder[id] else { return .conversationArrival }
+        return .asymmetric(insertion: .modifier(
+            active: InboxRowReveal(progress: 0, wave: wave, palette: palette),
+            identity: InboxRowReveal(progress: 1, wave: wave, palette: palette)
+        ).animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.25).delay(Double(wave) * 0.045)), removal: .identity)
     }
 
     private var filtered: [Conversation] {
@@ -215,7 +244,7 @@ struct InboxView: View {
             }
             Spacer(minLength: 6)
             if conversation.unread {
-                Circle().fill(accent).frame(width: 7, height: 7).accessibilityLabel("읽지 않음")
+                Circle().fill(accent).frame(width: 7, height: 7).accessibilityLabel("Unread")
             }
         }
         .padding(.horizontal, 9)
@@ -252,7 +281,7 @@ struct InboxView: View {
         HStack(spacing: 10) {
             Button { model.select(nil) } label: { Image(systemName: "chevron.left") }
                 .buttonStyle(.borderless)
-                .help("받은편지함으로 돌아가기")
+                .help("Back to Inbox")
                 .disabled(model.state != .ready)
             let listAvatar = model.conversations.first { $0.id == model.selected }?.avatarURL
             let openedAvatar = model.selectedThread == model.snapshot?.thread ? model.snapshot?.threadAvatarURL : nil
@@ -266,26 +295,27 @@ struct InboxView: View {
                     } else {
                         ProgressView().controlSize(.small)
                     }
-                    Text("메시지 불러오는 중")
+                    Text("Loading Messages…")
                 }
                 .font(.caption.weight(.medium))
                 .foregroundStyle(palette.selectedText)
                 .padding(.horizontal, 10).padding(.vertical, 6)
                 .background(palette.selected, in: Capsule())
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("메시지 불러오는 중")
+                .accessibilityLabel("Loading Messages…")
             } else if model.loadingOlder {
                 if reduceMotion {
                     Image(systemName: "hourglass")
                         .foregroundStyle(palette.muted)
-                        .accessibilityLabel("이전 메시지 불러오는 중")
+                        .accessibilityLabel("Loading Earlier Messages…")
                 } else {
                     ProgressView()
                         .controlSize(.small)
-                        .accessibilityLabel("이전 메시지 불러오는 중")
+                        .accessibilityLabel("Loading Earlier Messages…")
                 }
             } else if model.state == .paused || !model.isFocused {
-                Label(model.state == .paused ? "연결 일시정지" : "백그라운드 연결",
+                let title: LocalizedStringKey = model.state == .paused ? "Connection Paused" : "Connected in the Background"
+                Label(title,
                       systemImage: model.state == .paused ? "pause.circle" : "rectangle.on.rectangle")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(palette.muted)
@@ -354,7 +384,7 @@ struct InboxView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     if model.messages.isEmpty && !model.remoteTyping {
-                        Text("화면에서 읽을 수 있는 메시지가 없습니다.")
+                        Text("No readable messages on this screen.")
                             .foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.top, 30)
                     } else {
                         Color.clear.frame(height: 3)
@@ -446,8 +476,8 @@ struct InboxView: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(model.sending)
-                    .help("답장 취소")
-                    .accessibilityLabel("답장 취소")
+                    .help("Cancel Reply")
+                    .accessibilityLabel("Cancel Reply")
                 }
                 .padding([.horizontal, .top], 15)
             } else if let file = mediaDrafts[id] {
@@ -461,7 +491,7 @@ struct InboxView: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(model.sending)
-                    .accessibilityLabel("첨부 제거")
+                    .accessibilityLabel("Remove Attachment")
                     Spacer()
                 }
                 .font(.caption)
@@ -478,8 +508,8 @@ struct InboxView: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(palette.muted)
                 .disabled(!model.canSend || reply != nil)
-                .help("사진 또는 동영상 첨부")
-                .accessibilityLabel("사진 또는 동영상 첨부")
+                .help("Attach a Photo or Video")
+                .accessibilityLabel("Attach a Photo or Video")
                 Button {
                     showsStickers.toggle()
                 } label: {
@@ -488,8 +518,8 @@ struct InboxView: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(palette.muted)
                 .disabled(!model.canSend || reply != nil)
-                .help("스티커 보내기")
-                .accessibilityLabel("스티커 보내기")
+                .help("Send a Sticker")
+                .accessibilityLabel("Send a Sticker")
                 .popover(isPresented: $showsStickers, arrowEdge: .bottom) {
                     StickerPicker(model: model, thread: id, palette: palette) { showsStickers = false }
                 }
@@ -524,7 +554,7 @@ struct InboxView: View {
     private enum ThreadScrollEnd { case bottom }
 
     private func messageRow(_ message: Message, showsSender: Bool, receipt: Message.ReceiptMarker?) -> some View {
-        let sender = message.author ?? (message.outgoing ? "나" : "참여자")
+        let sender = message.author ?? AppLanguage.current.text(message.outgoing ? "You" : "Participant")
         let stickerOnly = message.body.isEmpty && !message.attachments.isEmpty
             && message.attachments.allSatisfy { $0.kind == .sticker }
 
@@ -585,7 +615,7 @@ struct InboxView: View {
                 }
                 .popover(isPresented: contextMenuBinding(for: message.id),
                          arrowEdge: message.outgoing ? .leading : .trailing) { messageContextMenu(message) }
-                .accessibilityAction(named: Text("메시지 메뉴 열기")) {
+                .accessibilityAction(named: Text("Open Message Menu")) {
                     if message.delivery == nil { contextMenuMessage = message.id }
                 }
                 .onHover { inside in
@@ -598,7 +628,7 @@ struct InboxView: View {
                     reactionBadges(message)
                 }
                 if message.delivery == .unconfirmed {
-                    Text("전송 확인 안 됨").font(.caption).foregroundStyle(palette.muted)
+                    Text("Delivery Unconfirmed").font(.caption).foregroundStyle(palette.muted)
                 }
             }
             .frame(maxWidth: 401, alignment: message.outgoing ? .trailing : .leading)
@@ -618,9 +648,9 @@ struct InboxView: View {
     }
 
     private func readCheck(_ receipt: Message.ReceiptMarker) -> some View {
-        let status = receipt.read
-            ? (receipt.readers.isEmpty ? "읽음" : "읽음 · " + receipt.readers.joined(separator: ", "))
-            : "전송됨"
+        let status: LocalizedStringKey = receipt.read
+            ? (receipt.readers.isEmpty ? "Read" : "Read by \(receipt.readers.joined(separator: ", "))")
+            : "Sent"
         return Image(systemName: "checkmark")
             .font(.system(size: 9, weight: .semibold))
             .foregroundStyle(receipt.read ? palette.connected : palette.muted.opacity(0.62))
@@ -636,8 +666,10 @@ struct InboxView: View {
                 .frame(width: 3, height: 27)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(quote.author).font(.caption.weight(.semibold)).foregroundStyle(palette.selectedText)
-                Text(quote.excerpt).font(.caption).foregroundStyle(palette.muted)
+                Text(quote.author ?? AppLanguage.current.text("You"))
+                    .font(.caption.weight(.semibold)).foregroundStyle(palette.selectedText)
+                Text(quote.excerpt ?? AppLanguage.current.text("Media"))
+                    .font(.caption).foregroundStyle(palette.muted)
             }
             .lineLimit(1)
         }
@@ -663,8 +695,8 @@ struct InboxView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("반응 추가")
-            .accessibilityLabel("반응 추가")
+            .help("Add Reaction")
+            .accessibilityLabel("Add Reaction")
             .popover(isPresented: isOpen, arrowEdge: message.outgoing ? .leading : .trailing) {
                 ReactionPicker(palette: palette) { emoji in
                     Task {
@@ -682,8 +714,8 @@ struct InboxView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("답장")
-            .accessibilityLabel("답장")
+            .help("Reply")
+            .accessibilityLabel("Reply")
         }
         .foregroundStyle(palette.muted)
         .background(palette.chrome, in: RoundedRectangle(cornerRadius: 8))
@@ -698,8 +730,9 @@ struct InboxView: View {
 
     private func selectReply(_ message: Message) {
         guard let thread = model.selectedThread else { return }
-        let author = message.author ?? (message.outgoing ? "나" : "참여자")
-        let excerpt = message.body.isEmpty ? message.attachments.first?.kind.name ?? "메시지" : message.body
+        let author = message.author ?? (message.outgoing ? nil : AppLanguage.current.text("Participant"))
+        let excerpt = message.body.isEmpty
+            ? message.attachments.first?.kind.name ?? AppLanguage.current.text("Message") : message.body
         replyDrafts[thread] = ReplyDraft(id: message.id, quote: .init(author: author, excerpt: excerpt))
         composerFocused = true
     }
@@ -713,25 +746,26 @@ struct InboxView: View {
 
     private func messageContextMenu(_ message: Message) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            MessageContextControl("반응 추가", icon: "face.smiling", palette: palette) {
+            MessageContextControl(AppLanguage.current.text("Add Reaction"), icon: "face.smiling", palette: palette) {
                 contextMenuMessage = nil
                 reactionPickerMessage = message.id
             }
             .disabled(!model.canSend)
-            MessageContextControl("답장", icon: "arrowshape.turn.up.left", palette: palette) {
+            MessageContextControl(AppLanguage.current.text("Reply"), icon: "arrowshape.turn.up.left", palette: palette) {
                 contextMenuMessage = nil
                 selectReply(message)
             }
             .disabled(!model.canSend)
             if !message.body.isEmpty {
-                MessageContextControl("텍스트 복사", icon: "doc.on.doc", palette: palette) {
+                MessageContextControl(AppLanguage.current.text("Copy Text"), icon: "doc.on.doc", palette: palette) {
                     contextMenuMessage = nil
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(message.body, forType: .string)
                 }
             }
             ForEach(message.attachments) { attachment in
-                MessageContextControl(attachment.title ?? "\(attachment.kind.name) 열기", icon: attachment.kind.symbol,
+                let title = attachment.title ?? AppLanguage.current.text("Open \(attachment.kind.name)")
+                MessageContextControl(title, icon: attachment.kind.symbol,
                                       palette: palette) {
                     contextMenuMessage = nil
                     Task {
@@ -744,7 +778,7 @@ struct InboxView: View {
             Rectangle().fill(palette.rule).frame(height: 1)
                 .padding(.vertical, 3)
                 .accessibilityHidden(true)
-            MessageContextControl("Instagram 옵션…", icon: "ellipsis", palette: palette) {
+            MessageContextControl(AppLanguage.current.text("Instagram Options…"), icon: "ellipsis", palette: palette) {
                 guard let thread = model.selectedThread else { return }
                 contextMenuMessage = nil
                 messageOptionsRequest = OptionsRequest(message: message, thread: thread)
@@ -775,7 +809,7 @@ struct InboxView: View {
                     .overlay(Capsule().strokeBorder(reaction.own ? palette.selectionEdge : palette.rule))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(reaction.own ? "\(reaction.emoji) 반응 취소" : "\(reaction.emoji) 반응 추가")
+                .accessibilityLabel(reaction.own ? Text("Remove \(reaction.emoji) Reaction") : Text("Add \(reaction.emoji) Reaction"))
             }
         }
         .disabled(!model.canSend)
@@ -800,37 +834,43 @@ struct InboxView: View {
                     .multilineTextAlignment(.center).frame(maxWidth: 330)
             }
             if model.state == .needsBrowser {
-                Button("Chromium 선택…") { model.chooseBrowser() }.buttonStyle(.borderedProminent)
+                Button("Choose Chromium…") { model.chooseBrowser() }.buttonStyle(.borderedProminent)
             } else if model.state == .loginRequired {
-                Button("Instagram 로그인") { model.login() }.buttonStyle(.borderedProminent)
+                Button("Log In to Instagram") { model.login() }.buttonStyle(.borderedProminent)
             } else if case .failed = model.state {
-                Button("다시 연결") { model.reload() }.buttonStyle(.bordered)
+                Button("Reconnect") { model.reload() }.buttonStyle(.bordered)
             }
         }
         .padding(25)
     }
 
-    private var headline: (String, String, String) {
+    private var headline: (String, LocalizedStringKey, String) {
+        let language = AppLanguage.current
         switch model.state {
-        case .needsBrowser: return ("app", "Chromium 연결", "설치된 Chromium 또는 Chrome 앱을 선택하세요.")
-        case .loginRequired: return ("person.crop.circle", "Instagram 로그인", "InstagramDM 안에서 로그인과 추가 인증을 진행하세요.")
-        case .authenticating: return ("person.crop.circle", "Instagram 로그인", "")
-        case .paused: return ("pause.circle", "연결 일시정지", "InstagramDM으로 돌아오면 대화를 다시 불러옵니다.")
-        case .connecting: return ("arrow.trianglehead.clockwise", "대화 불러오는 중", "")
-        case .ready: return ("bubble.left.and.bubble.right", "대화 선택", "받은 메시지에서 대화를 선택하세요.")
-        case .failed(let message): return ("exclamationmark.circle", "연결 오류", message)
+        case .needsBrowser: return ("app", "Connect Chromium", language.text("Choose an installed Chromium or Chrome app."))
+        case .loginRequired: return ("person.crop.circle", "Log In to Instagram", language.text("Complete sign-in and any additional verification in InstagramDM."))
+        case .authenticating: return ("person.crop.circle", "Log In to Instagram", "")
+        case .paused: return ("pause.circle", "Connection Paused", language.text("Conversations will reload when you return to InstagramDM."))
+        case .connecting: return ("arrow.trianglehead.clockwise", "Loading Conversations…", "")
+        case .ready: return ("bubble.left.and.bubble.right", "Select a Conversation", language.text("Choose a conversation from your inbox."))
+        case .failed(let message): return ("exclamationmark.circle", "Connection Error", message)
         }
     }
 
-    private var status: String {
+    private var notificationStatus: LocalizedStringKey {
+        guard let allowed = model.notificationsAllowed else { return "Checking…" }
+        return allowed ? "On" : "Permission Required"
+    }
+
+    private var status: LocalizedStringKey {
         switch model.state {
-        case .needsBrowser: return "Chromium 필요"
-        case .connecting: return "연결 중"
-        case .loginRequired: return "로그인 필요"
-        case .authenticating: return "로그인 중"
-        case .paused: return "일시정지"
-        case .ready: return model.isFocused ? "연결됨" : "백그라운드 연결"
-        case .failed: return "연결 오류"
+        case .needsBrowser: return "Chromium Required"
+        case .connecting: return "Connecting…"
+        case .loginRequired: return "Login Required"
+        case .authenticating: return "Logging In…"
+        case .paused: return "Paused"
+        case .ready: return model.isFocused ? "Connected" : "Connected in the Background"
+        case .failed: return "Connection Error"
         }
     }
 
@@ -912,7 +952,7 @@ private struct MessageInput: View {
     var body: some View {
         let text = drafts.textByThread[thread, default: ""]
         HStack(spacing: 10) {
-            TextField("메시지 쓰기", text: Binding(
+            TextField("Write a Message", text: Binding(
                 get: { drafts.textByThread[thread, default: ""] },
                 set: { drafts.textByThread[thread] = $0 }
             ))
@@ -926,7 +966,7 @@ private struct MessageInput: View {
 
             Button(action: submit) {
                 if sending { ProgressView().controlSize(.small) }
-                else { Label("보내기", systemImage: "arrow.up") }
+                else { Label("Send", systemImage: "arrow.up") }
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
@@ -1002,8 +1042,8 @@ private struct ReactionPicker: View {
                         .background(palette.selected, in: RoundedRectangle(cornerRadius: 7))
                 }
                 .buttonStyle(.plain)
-                .help(expanded ? "이모지 접기" : "이모지 더 보기")
-                .accessibilityLabel(expanded ? "이모지 접기" : "이모지 더 보기")
+                .help(emojiToggleLabel)
+                .accessibilityLabel(emojiToggleLabel)
             }
             if expanded {
                 Rectangle().fill(palette.rule).frame(height: 1)
@@ -1027,11 +1067,15 @@ private struct ReactionPicker: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(emoji) 반응")
+        .accessibilityLabel("\(emoji) Reaction")
         .onHover { inside in
             if inside { hoveredEmoji = emoji }
             else if hoveredEmoji == emoji { hoveredEmoji = nil }
         }
+    }
+
+    private var emojiToggleLabel: Text {
+        expanded ? Text("Show Fewer Emoji") : Text("Show More Emoji")
     }
 }
 
@@ -1047,14 +1091,15 @@ private struct StickerPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            TextField("스티커 검색", text: $query)
+            TextField("Search Stickers", text: $query)
                 .textFieldStyle(.roundedBorder)
             if loading {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 120)
             } else if let error {
                 Text(error).font(.caption).foregroundStyle(palette.muted)
             } else if options.isEmpty {
-                Text(query.isEmpty ? "검색어를 입력해 스티커를 찾아보세요." : "검색 결과가 없습니다.")
+                let title: LocalizedStringKey = query.isEmpty ? "Enter a search to find stickers." : "No search results"
+                Text(title)
                     .font(.caption).foregroundStyle(palette.muted)
             } else {
                 ScrollView {
@@ -1074,8 +1119,8 @@ private struct StickerPicker: View {
                             }
                             .buttonStyle(.plain)
                             .disabled(!model.canSend)
-                            .help(option.title)
-                            .accessibilityLabel(option.title + " 보내기")
+                            .help(option.displayTitle)
+                            .accessibilityLabel("Send \(option.displayTitle)")
                         }
                     }
                 }
@@ -1134,15 +1179,19 @@ private struct InboxPalette {
 
 private extension MessageAttachment.Kind {
     var name: String {
+        AppLanguage.current.text(nameResource)
+    }
+
+    private var nameResource: LocalizedStringResource {
         switch self {
-        case .image: "사진"
-        case .sticker: "스티커"
-        case .story: "스토리"
-        case .video: "동영상"
-        case .audio: "음성 메시지"
-        case .reel: "릴스"
-        case .share: "게시물"
-        case .file: "파일"
+        case .image: "Photo"
+        case .sticker: "Sticker"
+        case .story: "Story"
+        case .video: "Video"
+        case .audio: "Voice Message"
+        case .reel: "Reel"
+        case .share: "Post"
+        case .file: "File"
         }
     }
 
@@ -1208,7 +1257,7 @@ private struct AttachmentCard: View {
         .buttonStyle(.plain)
         .disabled(!canOpen || resolving)
         .accessibilityLabel(attachment.title ?? attachment.kind.name)
-        .accessibilityHint(attachment.kind == .reel ? "기본 브라우저에서 열기" : "미리보기 열기")
+        .accessibilityHint(attachment.kind == .reel ? Text("Open in Default Browser") : Text("Open Preview"))
         .onHover { hovered = $0 }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: hovered)
     }
@@ -1241,7 +1290,7 @@ private struct AttachmentCard: View {
             .frame(width: width, height: height)
             if attachment.kind != .image && !sticker && !story {
                 HStack(spacing: 5) {
-                    if attachment.kind == .reel { Text("릴스") }
+                    if attachment.kind == .reel { Text("Reel") }
                     Image(systemName: attachment.kind.symbol)
                 }
                 .font(.caption.weight(.semibold))
@@ -1268,7 +1317,7 @@ private struct MediaPreview: View {
             HStack {
                 Text(attachment.title ?? attachment.kind.name).font(.headline).lineLimit(1)
                 Spacer()
-                Button("닫기") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
             }
             .padding(.horizontal, 18).frame(height: 51)
             Rectangle().fill(palette.rule).frame(height: 1)
@@ -1276,19 +1325,19 @@ private struct MediaPreview: View {
                 if let player {
                     AttachmentPlayerView(player: player)
                 } else if playbackFailed {
-                    Text("재생할 수 없습니다.").foregroundStyle(palette.muted)
+                    Text("Unable to Play.").foregroundStyle(palette.muted)
                 } else if (attachment.kind == .video || attachment.kind == .audio), attachment.sourceURL != nil {
-                    ProgressView("재생 준비 중")
+                    ProgressView("Preparing Playback…")
                 } else if let url = attachment.thumbnailURL {
                     AsyncImage(url: url) { phase in
                         switch phase {
                         case .success(let image): image.resizable().scaledToFit()
-                        case .failure: Text("미리보기를 불러오지 못했습니다.").foregroundStyle(palette.muted)
+                        case .failure: Text("Could Not Load the Preview.").foregroundStyle(palette.muted)
                         default: ProgressView()
                         }
                     }
                 } else {
-                    Text("미리보기를 불러오지 못했습니다.").foregroundStyle(palette.muted)
+                    Text("Could Not Load the Preview.").foregroundStyle(palette.muted)
                 }
             }
             .padding(18)
@@ -1520,6 +1569,146 @@ private extension AnyTransition {
     }
 }
 
+private struct InstagramConnectionScreen: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let palette: InboxPalette
+
+    var body: some View {
+        VStack(spacing: 24) {
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
+                let phase = reduceMotion ? 0.5 : context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2) / 2
+                ZStack {
+                    Canvas { context, size in
+                        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                        for radius: CGFloat in [39, 58, 77] {
+                            let frame = CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
+                            context.stroke(Path(ellipseIn: frame), with: .color(palette.loadingStroke.opacity(0.64)),
+                                           style: StrokeStyle(lineWidth: 1, dash: [3, 5]))
+                        }
+
+                        let link = Path { path in
+                            path.move(to: CGPoint(x: 22, y: center.y))
+                            path.addLine(to: CGPoint(x: size.width - 22, y: center.y))
+                        }
+                        context.stroke(link, with: .color(palette.loadingStroke), lineWidth: 1)
+                        if !reduceMotion {
+                            let edge = min(1, phase + 0.17)
+                            let signal = link.trimmedPath(from: phase, to: edge)
+                            context.stroke(signal, with: .color(palette.accent.opacity(sin(phase * .pi))),
+                                           style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        }
+                    }
+                    HStack {
+                        endpoint("person.crop.circle")
+                        Spacer()
+                        Image(systemName: "bubble.left.and.bubble.right.fill")
+                            .font(.system(size: 24, weight: .medium))
+                            .foregroundStyle(palette.accent)
+                            .frame(width: 61, height: 61)
+                            .background(palette.selected, in: RoundedRectangle(cornerRadius: 19))
+                            .overlay(RoundedRectangle(cornerRadius: 19).strokeBorder(palette.selectionEdge))
+                        Spacer()
+                        endpoint("tray")
+                    }
+                    .padding(.horizontal, 8)
+                }
+            }
+            .frame(width: 272, height: 156)
+            .accessibilityHidden(true)
+
+            Text("Connecting to Instagram…")
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(palette.text)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(palette.canvas)
+        .overlay(alignment: .top) { WindowDragRegion().frame(height: 40).accessibilityHidden(true) }
+    }
+
+    private func endpoint(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(palette.muted)
+            .frame(width: 33, height: 33)
+            .background(palette.chrome, in: Circle())
+            .overlay(Circle().strokeBorder(palette.rule))
+    }
+}
+
+private struct InboxWireframe: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var entered = false
+    let count: Int
+    let palette: InboxPalette
+
+    var body: some View {
+        VStack(spacing: 3) {
+            ForEach(0..<count, id: \.self) { index in
+                InboxWireframeRow(palette: palette, index: index)
+                    .offset(x: entered || reduceMotion ? 0 : -35, y: entered || reduceMotion ? 0 : -8)
+                    .opacity(entered || reduceMotion ? 1 : 0)
+                    .animation(reduceMotion ? nil : .timingCurve(0.23, 1, 0.32, 1, duration: 0.25)
+                        .delay(Double(index) * 0.045), value: entered)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Loading Conversations…")
+        .allowsHitTesting(false)
+        .transition(.identity)
+        .task {
+            if reduceMotion { entered = true; return }
+            try? await Task.sleep(for: .milliseconds(16))
+            if !Task.isCancelled { entered = true }
+        }
+    }
+}
+
+private struct InboxWireframeRow: View {
+    let palette: InboxPalette
+    let index: Int
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Circle().strokeBorder(palette.loadingStroke)
+                .frame(width: 35, height: 35)
+            VStack(alignment: .leading, spacing: 6) {
+                Capsule().strokeBorder(palette.loadingStroke)
+                    .frame(width: index.isMultiple(of: 2) ? 74 : 94, height: 8)
+                Capsule().strokeBorder(palette.loadingStroke.opacity(0.66))
+                    .frame(width: index.isMultiple(of: 3) ? 104 : 125, height: 6)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 9)
+        .frame(height: 54)
+        .background(palette.field.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+private struct InboxRowReveal: ViewModifier, Animatable {
+    var progress: Double
+    let wave: Int
+    let palette: InboxPalette
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.opacity(progress)
+            .offset(x: -9 * (1 - progress))
+            .overlay {
+                if progress < 1 {
+                    InboxWireframeRow(palette: palette, index: wave)
+                        .opacity(1 - progress)
+                        .accessibilityHidden(true)
+                        .allowsHitTesting(false)
+                }
+            }
+    }
+}
+
 private struct TranscriptMask: Shape {
     var fraction: CGFloat
     let bottom: Bool
@@ -1717,6 +1906,6 @@ private struct TypingIndicator: View {
         .padding(.horizontal, 13).padding(.vertical, 10)
         .background(palette.incoming, in: Capsule())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("상대가 메시지를 입력 중")
+        .accessibilityLabel("The Other Person Is Typing")
     }
 }

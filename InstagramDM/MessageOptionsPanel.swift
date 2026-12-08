@@ -42,9 +42,9 @@ struct MessageOptionsPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text(panel?.title ?? "메시지 옵션").font(.headline)
+                Text(panel?.displayTitle ?? AppLanguage.current.text("Message Options")).font(.headline)
                 Spacer()
-                Button("닫기") { dismiss() }
+                Button("Close") { dismiss() }
                     .keyboardShortcut(.cancelAction)
             }
             if let failure {
@@ -63,7 +63,7 @@ struct MessageOptionsPanel: View {
                                 else { Task { await choose(option) } }
                             } label: {
                                 HStack {
-                                    Text(option.label)
+                                    Text(option.displayLabel)
                                     Spacer(minLength: 0)
                                     Image(systemName: "chevron.right").font(.caption)
                                         .foregroundStyle(.secondary)
@@ -73,7 +73,7 @@ struct MessageOptionsPanel: View {
                             .controlSize(.large)
                         }
                         if additionalOptions.isEmpty && panel.fields.isEmpty {
-                            Text("표시할 추가 옵션이 없습니다.").font(.caption).foregroundStyle(.secondary)
+                            Text("No additional options to display.").font(.caption).foregroundStyle(.secondary)
                         }
                     }
                     .disabled(editing)
@@ -94,13 +94,13 @@ struct MessageOptionsPanel: View {
             editing = false
         }
         .onDisappear { Task { await model.closeMessageOptions(thread: thread) } }
-        .alert("메시지 옵션 확인", isPresented: Binding(
+        .alert("Confirm Message Option", isPresented: Binding(
             get: { confirmation != nil }, set: { if !$0 { confirmation = nil } }
         ), presenting: confirmation) { option in
-            Button(option.label, role: .destructive) { Task { await choose(option) } }
-            Button("취소", role: .cancel) {}
+            Button(option.displayLabel, role: .destructive) { Task { await choose(option) } }
+            Button("Cancel", role: .cancel) {}
         } message: { option in
-            Text("Instagram에서 ‘\(option.label)’을 실행할까요?")
+            Text("Run “\(option.displayLabel)” in Instagram?")
         }
     }
 
@@ -112,11 +112,11 @@ struct MessageOptionsPanel: View {
     private func optionField(_ field: MessageOptionField) -> some View {
         let draft = Binding(get: { values[field.id] ?? field.value }, set: { values[field.id] = $0 })
         return HStack(alignment: .top, spacing: 8) {
-            TextField(field.label, text: draft, axis: field.multiline ? .vertical : .horizontal)
+            TextField(field.displayLabel, text: draft, axis: field.multiline ? .vertical : .horizontal)
                 .textFieldStyle(.roundedBorder)
                 .lineLimit(1...4)
                 .onSubmit { Task { await update(field) } }
-            Button("적용") { Task { await update(field) } }
+            Button("Apply") { Task { await update(field) } }
                 .disabled(draft.wrappedValue == field.value)
         }
     }

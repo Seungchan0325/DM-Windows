@@ -9,6 +9,7 @@ final class InboxModel: ObservableObject {
     }
 
     @Published private(set) var state: State = .needsBrowser
+    @Published private(set) var openingInbox = false
     @Published private(set) var conversations: [Conversation] = []
     @Published private(set) var canLoadMore = false
     @Published private(set) var loadingMore = false
@@ -28,7 +29,7 @@ final class InboxModel: ObservableObject {
     @Published private(set) var recoveringLatest = false
     @Published private(set) var inspectingMessageOptions = false
     @Published var actionError: String?
-    @Published private(set) var notificationStatus = "확인 중"
+    @Published private(set) var notificationsAllowed: Bool?
 
     private struct PendingSend {
         var message: Message
@@ -79,7 +80,8 @@ final class InboxModel: ObservableObject {
     }
 
     var title: String {
-        conversations.first { $0.id == selected }?.name ?? snapshot?.title.nonEmpty ?? "대화"
+        conversations.first { $0.id == selected }?.name ?? snapshot?.title.nonEmpty
+            ?? AppLanguage.current.text("Conversation")
     }
 
     init() {
@@ -100,7 +102,7 @@ final class InboxModel: ObservableObject {
     func chooseBrowser() {
         guard state != .authenticating else { return }
         let panel = NSOpenPanel()
-        panel.title = "Chromium 또는 Chrome 앱 선택"
+        panel.title = AppLanguage.current.text("Choose Chromium or Chrome")
         panel.allowedContentTypes = [.applicationBundle]
         guard panel.runModal() == .OK, let url = panel.url,
               let binary = Bundle(url: url)?.executableURL else { return }
@@ -425,6 +427,7 @@ final class InboxModel: ObservableObject {
         browser?.suspend()
         guard let executable else { state = .needsBrowser; return }
         guard isFocused else { state = .paused; return }
+        openingInbox = snapshot == nil
         state = .connecting
         farthestInboxPosition = 0
         canLoadMore = false
@@ -435,6 +438,8 @@ final class InboxModel: ObservableObject {
             do {
                 let browser = try startBrowser(executable: executable)
                 try await browser.open(url)
+                try Task.checkCancellation()
+                if openingInbox { openingInbox = false }
                 try await watch(browser)
             } catch {
                 if !Task.isCancelled { state = .failed(error.localizedDescription) }
@@ -455,7 +460,7 @@ final class InboxModel: ObservableObject {
                 guard let self, let browser, self.browser === browser else { return }
                 let status = await center.notificationSettings().authorizationStatus
                 let allowed = status == .authorized || status == .provisional
-                notificationStatus = allowed ? "켬" : "권한 필요"
+                if notificationsAllowed != allowed { notificationsAllowed = allowed }
                 if let rows = try? await browser.notificationInbox(), !Task.isCancelled {
                     let current = isFocused && hasCurrentTranscript ? selected : nil
                     let updates = detector.update(rows, excluding: current)
@@ -548,7 +553,7 @@ final class InboxModel: ObservableObject {
                 }
             }
             if state == .connecting && ContinuousClock.now >= deadline {
-                throw SessionError.unavailable("DM 화면을 불러오지 못했습니다.")
+                throw SessionError.unavailable("Could not load Instagram DMs.")
             }
             let probingReceipt = receiptProbe.map { $0.thread == selectedThread && $0.until > .now } == true
             let delay = state == .connecting ? 300 : (probingReceipt ? 350 : 1700)
@@ -590,7 +595,7 @@ final class InboxModel: ObservableObject {
     func send(_ text: String, thread: String, replyingTo originalID: String?, quote: Message.Quote?) async -> Bool {
         let target = originalID.flatMap(messageTarget)
         if originalID != nil, target == nil {
-            actionError = "답장할 메시지를 다시 선택해 주세요."
+            actionError = AppLanguage.current.text("Select the message to reply to again.")
             return false
         }
         let outgoing = Message.pending(body: text, attachments: [], quote: quote)
@@ -812,7 +817,9 @@ struct InboxNotificationDetector {
 
     func notificationBody(for row: Conversation) -> String {
         let preview = Self.cleanedPreview(row.preview)
-        guard !preview.isEmpty, !Self.isTransient(preview) else { return "새 메시지가 도착했습니다." }
+        guard !preview.isEmpty, !Self.isTransient(preview) else {
+            return AppLanguage.current.text("You received a new message.")
+        }
         return preview.count > 180 ? String(preview.prefix(180)) + "…" : preview
     }
 

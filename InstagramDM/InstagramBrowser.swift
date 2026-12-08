@@ -39,27 +39,38 @@ struct MessageReaction: Identifiable, Decodable, Equatable {
 
 struct StickerOption: Identifiable, Decodable {
     let id: String
-    let title: String
+    let title: String?
     let thumbnailURL: URL
+
+    var displayTitle: String { title ?? AppLanguage.current.text("Sticker") }
 }
 
 struct MessageOption: Identifiable, Decodable, Equatable {
     let id: String
     let label: String
     let destructive: Bool
+    let savesEdit: Bool?
+
+    var displayLabel: String { savesEdit == true ? AppLanguage.current.text("Save") : label }
 }
 
 struct MessageOptionField: Identifiable, Decodable, Equatable {
     let id: String
-    let label: String
+    let label: String?
     let value: String
     let multiline: Bool
+    let isSearch: Bool?
+
+    var displayLabel: String { label ?? AppLanguage.current.text(isSearch == true ? "Search" : "Input") }
 }
 
 struct MessageOptions: Decodable, Equatable {
     let title: String?
     let options: [MessageOption]
     let fields: [MessageOptionField]
+    let editingMessage: Bool?
+
+    var displayTitle: String { title ?? AppLanguage.current.text(editingMessage == true ? "Edit Message" : "Message Options") }
 }
 
 struct MessageReference: Encodable {
@@ -86,8 +97,8 @@ struct Message: Identifiable, Decodable, Equatable {
     enum Delivery: String, Decodable { case sending, unconfirmed }
 
     struct Quote: Decodable, Equatable {
-        let author: String
-        let excerpt: String
+        let author: String?
+        let excerpt: String?
     }
 
     struct ReceiptMarker {
@@ -121,7 +132,7 @@ struct Message: Identifiable, Decodable, Equatable {
 
     static func pending(body: String, attachments: [MessageAttachment], quote: Quote?) -> Message {
         Message(id: "outgoing:" + UUID().uuidString, itemID: nil, body: body, attachments: attachments,
-                readers: [], seen: false, author: "나", avatarURL: nil, outgoing: true,
+                readers: [], seen: false, author: nil, avatarURL: nil, outgoing: true,
                 historyOffset: 0, delivery: .sending, quote: quote)
     }
 
@@ -317,7 +328,7 @@ final class InstagramBrowser {
 
     init() throws {
         guard let source = Bundle.main.url(forResource: "DMPage", withExtension: "js") else {
-            throw SessionError.unavailable("DM 화면 파서가 앱에 포함되지 않았습니다.")
+            throw SessionError.unavailable("The DM page parser is missing from the app.")
         }
         script = try String(contentsOf: source, encoding: .utf8)
         devTools.onEvent = { [weak self] in self?.observe($0) }
@@ -389,22 +400,22 @@ final class InstagramBrowser {
     func importInstagramSession(_ cookies: [HTTPCookie]) async throws {
         let instagram = LoginSession.instagramCookies(from: cookies)
         guard LoginSession.containsSession(instagram) else {
-            throw SessionError.unavailable("Instagram 세션을 찾을 수 없습니다.")
+            throw SessionError.unavailable("Could not find the Instagram session.")
         }
         let parameters = instagram.compactMap(LoginSession.chromiumCookie)
         guard parameters.count == instagram.count else {
-            throw SessionError.unavailable("Instagram 쿠키 범위를 확인하지 못했습니다.")
+            throw SessionError.unavailable("Could not verify the Instagram cookie scope.")
         }
         do {
             _ = try await devTools.call("Storage.setCookies", ["cookies": parameters])
         } catch {
-            throw SessionError.unavailable("Instagram 세션을 Chromium에 연결하지 못했습니다.")
+            throw SessionError.unavailable("Could not connect the Instagram session to Chromium.")
         }
     }
 
     func snapshot() async throws -> Snapshot {
         guard let fields = try await evaluate("(\(script)).snapshot()") as? Fields else {
-            throw SessionError.unavailable("DM 화면을 읽는 중입니다.")
+            throw SessionError.unavailable("Reading Instagram DMs…")
         }
         return try JSONDecoder().decode(Snapshot.self, from: JSONSerialization.data(withJSONObject: fields))
     }
@@ -481,7 +492,7 @@ final class InstagramBrowser {
                 if try await evaluate(expression) as? Bool == true { return }
             }
         }
-        throw SessionError.unavailable("대화 목록이 바뀌었습니다. 새로 고침한 뒤 다시 선택해 주세요.")
+        throw SessionError.unavailable("The conversation list changed. Refresh it and select the conversation again.")
     }
 
     func scrollHistory(thread: String, to offset: Double? = nil, step: Double = 0.55) async throws -> Bool {
@@ -519,7 +530,7 @@ final class InstagramBrowser {
                 }
             }
             guard opened else {
-                throw SessionError.unavailable("첨부를 다시 찾지 못했습니다.")
+                throw SessionError.unavailable("Could not find the attachment again.")
             }
             for _ in 0..<30 {
                 try await Task.sleep(for: .milliseconds(120))
@@ -535,7 +546,7 @@ final class InstagramBrowser {
                     return attachment.resolved(to: resolved)
                 }
             }
-            throw SessionError.unavailable("Instagram에서 첨부 주소를 확인하지 못했습니다.")
+            throw SessionError.unavailable("Could not get the attachment URL from Instagram.")
         } catch {
             await closeAttachmentViewer(session: session, thread: thread)
             throw error
@@ -585,14 +596,14 @@ final class InstagramBrowser {
             if let (reference, original) = reply {
                 let target = try javaScriptLiteral(reference)
                 guard try await hoverMessage(target, offset: original.historyOffset, thread: thread) else {
-                    throw SessionError.unavailable("답장할 메시지를 다시 찾지 못했습니다.")
+                    throw SessionError.unavailable("Could not find the message to reply to.")
                 }
                 let begin = try threadExpression(thread, "beginReply(\(target))")
                 for _ in 0..<8 where !replyOpened {
                     try await Task.sleep(for: .milliseconds(100))
                     replyOpened = try await clickPageControl(begin)
                 }
-                guard replyOpened else { throw SessionError.unavailable("Instagram에서 답장을 열 수 없습니다.") }
+                guard replyOpened else { throw SessionError.unavailable("Could not open the reply composer in Instagram.") }
             }
             let focus = try threadExpression(thread, "composerReady(\(replyOpened), true)")
             var ready = try await evaluate(focus) as? Bool == true
@@ -601,13 +612,14 @@ final class InstagramBrowser {
                 ready = try await evaluate(focus) as? Bool == true
             }
             guard ready else {
-                let reason = replyOpened ? "Instagram의 답장 대상이 확인되지 않았습니다." : "메시지 입력란을 사용할 수 없습니다."
+                let reason: LocalizedStringResource = replyOpened
+                    ? "Instagram could not confirm the reply target." : "The message composer is unavailable."
                 throw SessionError.unavailable(reason)
             }
             _ = try await command("Input.insertText", ["text": message])
             let canSubmit = try threadExpression(thread, "composerReady(\(replyOpened))")
             guard try await evaluate(canSubmit) as? Bool == true else {
-                throw SessionError.unavailable("전송 전에 입력란이 바뀌었습니다.")
+                throw SessionError.unavailable("The composer changed before the message could be sent.")
             }
             try Task.checkCancellation()
             _ = try await command("Input.dispatchKeyEvent", [
@@ -658,7 +670,7 @@ final class InstagramBrowser {
         let target = try javaScriptLiteral(reference)
         let choice = try javaScriptLiteral(emoji)
         guard try await hoverMessage(target, offset: message.historyOffset, thread: thread) else {
-            throw SessionError.unavailable("반응을 달 메시지를 다시 찾지 못했습니다.")
+            throw SessionError.unavailable("Could not find the message to react to.")
         }
         let open = try threadExpression(thread, "openReactions(\(target))")
         var opened = false
@@ -666,7 +678,7 @@ final class InstagramBrowser {
             try await Task.sleep(for: .milliseconds(100))
             opened = try await clickPageControl(open)
         }
-        guard opened else { throw SessionError.unavailable("Instagram 반응 메뉴를 열 수 없습니다.") }
+        guard opened else { throw SessionError.unavailable("Could not open the Instagram reaction menu.") }
         let select = try threadExpression(thread, "chooseReaction(\(target), \(choice))")
         let expand = try threadExpression(thread, "expandReactions(\(target))")
         let name = emoji.unicodeScalars.first?.properties.name?.lowercased()
@@ -694,14 +706,14 @@ final class InstagramBrowser {
                 searched = try await evaluate(search) as? Bool == true
             }
         }
-        throw SessionError.unavailable("Instagram 반응 메뉴에서 이모지를 선택할 수 없습니다.")
+        throw SessionError.unavailable("Could not select the emoji in Instagram’s reaction menu.")
     }
 
     func messageOptions(reference: MessageReference, message: Message, thread: String) async throws -> MessageOptions {
         let target = try javaScriptLiteral(reference)
         await closeMessageOptions(thread: thread)
         guard try await hoverMessage(target, offset: message.historyOffset, thread: thread) else {
-            throw SessionError.unavailable("메뉴를 열 메시지를 다시 찾지 못했습니다.")
+            throw SessionError.unavailable("Could not find the message to open its menu.")
         }
         let open = try threadExpression(thread, "openMessageOptions(\(target))")
         var opened = false
@@ -717,7 +729,7 @@ final class InstagramBrowser {
            let result = try await waitForMessageOptions(options, after: nil) { return result }
 
         await closeMessageOptions(thread: thread)
-        throw SessionError.unavailable("Instagram 메시지 메뉴를 열 수 없습니다.")
+        throw SessionError.unavailable("Could not open the Instagram message menu.")
     }
 
     func chooseMessageOption(_ id: String, thread: String) async throws -> MessageOptions? {
@@ -725,7 +737,7 @@ final class InstagramBrowser {
         let previous = try await readMessageOptions(options)
         let choice = try threadExpression(thread, "messageOptionControl(\(javaScriptLiteral(id)))")
         guard try await clickPageControl(choice) else {
-            throw SessionError.unavailable("이 메시지 옵션은 더 이상 사용할 수 없습니다.")
+            throw SessionError.unavailable("This message option is no longer available.")
         }
         return try await waitForMessageOptions(options, after: previous)
     }
@@ -734,7 +746,7 @@ final class InstagramBrowser {
         let options = try threadExpression(thread, "messageOptions()")
         let focus = try threadExpression(thread, "focusMessageOptionField(\(javaScriptLiteral(id)))")
         guard try await evaluate(focus) as? Bool == true else {
-            throw SessionError.unavailable("Instagram 입력란을 사용할 수 없습니다.")
+            throw SessionError.unavailable("The Instagram input field is unavailable.")
         }
         try Task.checkCancellation()
         if value.isEmpty {
@@ -781,7 +793,7 @@ final class InstagramBrowser {
         let before = try threadExpression(thread, "mediaSendState(undefined, \(format))")
         guard let start = try await evaluate(before) as? Fields,
               file.isFileURL, FileManager.default.isReadableFile(atPath: file.path) else {
-            throw SessionError.unavailable("첨부할 파일을 열 수 없습니다.")
+            throw SessionError.unavailable("Could not open the file to attach.")
         }
         let previous = try javaScriptLiteral(start["tail"] as? String)
         let expression = try threadExpression(thread, "composerMediaInput(\(format))")
@@ -805,11 +817,11 @@ final class InstagramBrowser {
                 let action = try await evaluate(submit) as? Fields
                 sent = action?["state"] as? String == "ready"
             case nil:
-                throw SessionError.unavailable("첨부 도중 대화가 바뀌었습니다.")
+                throw SessionError.unavailable("The conversation changed while attaching the file.")
             default: break
             }
         }
-        throw SessionError.unavailable("첨부 전송 상태를 확인할 수 없습니다. 대화에서 전송을 확인해 주세요.")
+        throw SessionError.unavailable("Could not confirm delivery of the attachment. Check the conversation.")
     }
 
     private func assignMediaWithChooser(_ file: URL, thread: String) async throws {
@@ -823,7 +835,7 @@ final class InstagramBrowser {
         let open = try threadExpression(thread, "openMediaInput()")
         try Task.checkCancellation()
         guard try await evaluate(open, userGesture: true) as? Bool == true else {
-            throw SessionError.unavailable("Instagram에서 사진 또는 동영상 첨부 버튼을 찾을 수 없습니다.")
+            throw SessionError.unavailable("Could not find Instagram’s photo or video attachment button.")
         }
         for _ in 0..<15 {
             try await Task.sleep(for: .milliseconds(100))
@@ -832,7 +844,7 @@ final class InstagramBrowser {
                 return
             }
         }
-        throw SessionError.unavailable("Instagram에서 파일 선택기를 열 수 없습니다.")
+        throw SessionError.unavailable("Could not open Instagram’s file picker.")
     }
 
     func stickers(matching search: String, thread: String) async throws -> [StickerOption] {
@@ -865,7 +877,7 @@ final class InstagramBrowser {
             if !current.isEmpty { return try decodeStickers(current) }
         }
         if hadPicker, didSearch || search.isEmpty { return [] }
-        throw SessionError.unavailable("Instagram 스티커 목록을 읽을 수 없습니다.")
+        throw SessionError.unavailable("Could not read Instagram’s sticker list.")
     }
 
     func closeStickers(thread: String) async throws {
@@ -879,7 +891,7 @@ final class InstagramBrowser {
         let select = try threadExpression(thread, "chooseSticker(\(key))")
         try Task.checkCancellation()
         guard try await clickPageControl(select) else {
-            throw SessionError.unavailable("스티커 목록이 바뀌었습니다. 다시 선택해 주세요.")
+            throw SessionError.unavailable("The sticker list changed. Select a sticker again.")
         }
     }
 
@@ -912,7 +924,7 @@ final class InstagramBrowser {
             "expression": expression, "returnByValue": true, "userGesture": userGesture
         ])
         if response["exceptionDetails"] != nil {
-            throw SessionError.unavailable("DM 화면 구조를 읽지 못했습니다.")
+            throw SessionError.unavailable("Could not read the structure of the DM page.")
         }
         return (response["result"] as? Fields)?["value"]
     }

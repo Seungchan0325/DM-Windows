@@ -372,8 +372,10 @@
             const captionText = text(caption);
             const author = captionText.match(/^.{1,100}?(?:이|가)\s+(.{1,80}?)에게 보낸 답장$/)?.[1]
                 || captionText.match(/^(?:You|.{1,100}?) replied to (.{1,80}?)$/i)?.[1];
-            const excerpt = text(quoted) || (quoted.querySelector('img, video, audio') ? '미디어' : '');
-            if (author && excerpt) return { author: /^(?:회원님|you)$/i.test(author) ? '나' : author, excerpt };
+            const excerpt = text(quoted);
+            if (author && (excerpt || quoted.querySelector('img, video, audio'))) {
+                return { author: /^(?:회원님|you)$/i.test(author) ? null : author, excerpt: excerpt || null };
+            }
             if (message.parentElement.matches('[role="group"]')) break;
         }
         return null;
@@ -726,24 +728,26 @@
         const controls = editor ? [editor.save, editor.cancel] : all(optionControls, surface);
         const options = innermostControls(controls.filter(node => optionAvailable(node)
             && !node.matches(optionFields) && !optionAvailable(node.control) && optionLabel(node))).map(node => {
-            const label = editor?.save === node && sendEditOption.test(optionLabel(node)) ? '저장' : optionLabel(node);
+            const label = optionLabel(node);
+            const savesEdit = editor?.save === node && sendEditOption.test(label);
             const id = optionID(state, node, label);
             const selected = node.checked || node.control?.checked
                 || node.getAttribute('aria-checked') === 'true' || node.getAttribute('aria-pressed') === 'true';
             state.selection.set(id, node);
-            return { id, label: selected ? '✓ ' + label : label, destructive: destructiveOption.test(label) };
+            return { id, label: selected ? '✓ ' + label : label, destructive: destructiveOption.test(label), savesEdit };
         });
         const inputs = editor ? [editor.field] : all(optionFields, surface);
         const fields = inputs.filter(node => optionAvailable(node) && !node.readOnly).map(node => {
-            const label = explicitOptionLabel(node) || node.placeholder || node.getAttribute('aria-placeholder')
-                || (node.type === 'search' ? '검색' : '입력');
+            const label = explicitOptionLabel(node) || node.placeholder || node.getAttribute('aria-placeholder') || null;
             const id = optionID(state, node, label);
             state.fields.set(id, node);
-            return { id, label, value: (node.value ?? node.innerText) || '', multiline: node.matches('textarea, [aria-multiline="true"]') };
+            return { id, label, value: (node.value ?? node.innerText) || '',
+                multiline: node.matches('textarea, [aria-multiline="true"]'), isSearch: node.type === 'search' };
         });
         const heading = label(surface) || text(document.getElementById(surface.getAttribute('aria-labelledby')))
-            || text(surface.querySelector('h1, h2, h3, [role="heading"]')) || (editor ? '메시지 수정' : null);
-        return options.length || fields.length || heading ? { title: heading, options, fields } : null;
+            || text(surface.querySelector('h1, h2, h3, [role="heading"]')) || null;
+        return options.length || fields.length || heading || editor
+            ? { title: heading, options, fields, editingMessage: Boolean(editor) } : null;
     };
 
     const messageOptionControl = (id, close = false) => {
@@ -914,7 +918,7 @@
             const control = image.closest(controls);
             const thumbnailURL = stickerImageURL(image);
             if (!control || !picker.contains(control) || !visible(control) || !thumbnailURL) continue;
-            const title = image.alt || controlLabel(control) || '스티커';
+            const title = image.alt || controlLabel(control) || null;
             const id = control.getAttribute('data-sticker-id') || thumbnailURL;
             if (!choices.has(id)) choices.set(id, { id, title, thumbnailURL, control });
             if (choices.size >= 40) break;

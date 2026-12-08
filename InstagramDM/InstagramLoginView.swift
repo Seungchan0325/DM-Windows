@@ -12,12 +12,12 @@ struct InstagramLoginView: View {
             HStack(spacing: 10) {
                 Image(systemName: "lock").foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Instagram 로그인").font(.headline)
+                    Text("Log In to Instagram").font(.headline)
                     Text(website).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if model.importingSession { ProgressView().controlSize(.small) }
-                Button("취소") { model.cancelLogin() }.disabled(model.importingSession)
+                Button("Cancel") { model.cancelLogin() }.disabled(model.importingSession)
             }
             .padding(14)
             Divider()
@@ -25,7 +25,7 @@ struct InstagramLoginView: View {
                 HStack {
                     Text(error).font(.callout)
                     Spacer()
-                    Button("다시 불러오기") {
+                    Button("Reload Page") {
                         pageError = nil
                         model.actionError = nil
                         attempt = UUID()
@@ -111,7 +111,7 @@ private struct InstagramLoginPage: NSViewRepresentable {
             if action.targetFrame?.isMainFrame == false { return .allow }
             guard let url = action.request.url, url.scheme == "https", let host = url.host,
                   LoginSession.allowsNavigation(host: host) else {
-                onFailure("이 로그인 창에서는 Instagram과 Meta 로그인 페이지만 열 수 있습니다.")
+                onFailure(AppLanguage.current.text("This window can only open Instagram and Meta login pages."))
                 return .cancel
             }
             return .allow
@@ -173,7 +173,7 @@ private struct InstagramLoginPage: NSViewRepresentable {
             let failure = error as NSError
             guard active, !(failure.domain == NSURLErrorDomain && failure.code == NSURLErrorCancelled),
                   !(failure.domain == "WebKitErrorDomain" && failure.code == 102) else { return }
-            onFailure("Instagram 로그인 페이지를 불러오지 못했습니다.")
+            onFailure(AppLanguage.current.text("Could not load the Instagram login page."))
         }
     }
 }

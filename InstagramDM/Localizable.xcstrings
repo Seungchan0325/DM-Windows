@@ -1,0 +1,1376 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%@ Reaction": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 반응"
+          }
+        }
+      }
+    },
+    "Add %@ Reaction": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 반응 추가"
+          }
+        }
+      }
+    },
+    "Add Reaction": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "반응 추가"
+          }
+        }
+      }
+    },
+    "App Language": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앱 언어"
+          }
+        }
+      }
+    },
+    "Apply": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "적용"
+          }
+        }
+      }
+    },
+    "Attach a Photo or Video": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사진 또는 동영상 첨부"
+          }
+        }
+      }
+    },
+    "Back to Inbox": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "받은편지함으로 돌아가기"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "취소"
+          }
+        }
+      }
+    },
+    "Cancel Reply": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "답장 취소"
+          }
+        }
+      }
+    },
+    "Checking…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "확인 중"
+          }
+        }
+      }
+    },
+    "Choose Chromium or Chrome": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chromium 또는 Chrome 앱 선택"
+          }
+        }
+      }
+    },
+    "Choose Chromium…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chromium 선택…"
+          }
+        }
+      }
+    },
+    "Choose a Language": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "언어 선택"
+          }
+        }
+      }
+    },
+    "Choose a conversation from your inbox.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "받은 메시지에서 대화를 선택하세요."
+          }
+        }
+      }
+    },
+    "Choose an installed Chromium or Chrome app.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설치된 Chromium 또는 Chrome 앱을 선택하세요."
+          }
+        }
+      }
+    },
+    "Chromium Required": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chromium 필요"
+          }
+        }
+      }
+    },
+    "Chromium command failed.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chromium 명령 오류"
+          }
+        }
+      }
+    },
+    "Chromium timed out (%@).": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chromium 응답 시간이 초과됐습니다 (%1$@)."
+          }
+        }
+      }
+    },
+    "Close": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "닫기"
+          }
+        }
+      }
+    },
+    "Complete sign-in and any additional verification in InstagramDM.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "InstagramDM 안에서 로그인과 추가 인증을 진행하세요."
+          }
+        }
+      }
+    },
+    "Confirm Message Option": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메시지 옵션 확인"
+          }
+        }
+      }
+    },
+    "Connect Chromium": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chromium 연결"
+          }
+        }
+      }
+    },
+    "Connected": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결됨"
+          }
+        }
+      }
+    },
+    "Connected in the Background": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "백그라운드 연결"
+          }
+        }
+      }
+    },
+    "Connecting to Instagram…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instagram에 연결 중…"
+          }
+        }
+      }
+    },
+    "Connecting…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결 중"
+          }
+        }
+      }
+    },
+    "Connection Error": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결 오류"
+          }
+        }
+      }
+    },
+    "Connection Paused": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결 일시정지"
+          }
+        }
+      }
+    },
+    "Connection Status": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결 상태"
+          }
+        }
+      }
+    },
+    "Continue": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "계속"
+          }
+        }
+      }
+    },
+    "Conversation": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대화"
+          }
+        }
+      }
+    },
+    "Conversations will reload when you return to InstagramDM.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "InstagramDM으로 돌아오면 대화를 다시 불러옵니다."
+          }
+        }
+      }
+    },
+    "Copy Text": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "텍스트 복사"
+          }
+        }
+      }
+    },
+    "Could Not Load the Preview.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미리보기를 불러오지 못했습니다."
+          }
+        }
+      }
+    },
+    "Could not confirm delivery of the attachment. Check the conversation.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "첨부 전송 상태를 확인할 수 없습니다. 대화에서 전송을 확인해 주세요."
+          }
+        }
+      }
+    },
+    "Could not connect the Instagram session to Chromium.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instagram 세션을 Chromium에 연결하지 못했습니다."
+          }
+        }
+      }
+    },
+    "Could not find Instagram’s photo or video attachment button.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instagram에서 사진 또는 동영상 첨부 버튼을 찾을 수 없습니다."
+          }
+        }
+      }
+    },
+    "Could not find the Chromium executable.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chromium 실행 파일을 찾을 수 없습니다."
+          }
+        }
+      }
+    },
+    "Could not find the Instagram session.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instagram 세션을 찾을 수 없습니다."
+          }
+        }
+      }
+    },
+    "Could not find the attachment again.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "첨부를 다시 찾지 못했습니다."
+          }
+        }
+      }
+    },
+    "Could not find the message to open its menu.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴를 열 메시지를 다시 찾지 못했습니다."
+          }
+        }
+      }
+    },
+    "Could not find the message to react to.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "반응을 달 메시지를 다시 찾지 못했습니다."
+          }
+        }
+      }
+    },
+    "Could not find the message to reply to.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "답장할 메시지를 다시 찾지 못했습니다."
+          }
+        }
+      }
+    },
+    "Could not get the attachment URL from Instagram.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instagram에서 첨부 주소를 확인하지 못했습니다."
+          }
+        }
+      }
+    },
+    "Could not load Instagram DMs.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DM 화면을 불러오지 못했습니다."
+          }
+        }
+      }
+    },
+    "Could not load the Instagram login page.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instagram 로그인 페이지를 불러오지 못했습니다."
+          }
+        }
+      }
+    },
+    "Could not open Instagram’s file picker.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instagram에서 파일 선택기를 열 수 없습니다."
+          }
+        }
+      }
+    },
+    "Could not open the Instagram message menu.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instagram 메시지 메뉴를 열 수 없습니다."
+          }
+        }
+      }
+    },
+    "Could not open the Instagram reaction menu.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instagram 반응 메뉴를 열 수 없습니다."
+          }
+        }
+      }
+    },
+    "Could not open the file to attach.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "첨부할 파일을 열 수 없습니다."
+          }
+        }
+      }
+    },
+    "Could not open the reply composer in Instagram.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instagram에서 답장을 열 수 없습니다."
+          }
+        }
+      }
+    },
+    "Could not read Instagram’s sticker list.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instagram 스티커 목록을 읽을 수 없습니다."
+          }
+        }
+      }
+    },
+    "Could not read the structure of the DM page.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DM 화면 구조를 읽지 못했습니다."
+          }
+        }
+      }
+    },
+    "Could not select the emoji in Instagram’s reaction menu.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instagram 반응 메뉴에서 이모지를 선택할 수 없습니다."
+          }
+        }
+      }
+    },
+    "Could not verify the Instagram cookie scope.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instagram 쿠키 범위를 확인하지 못했습니다."
+          }
+        }
+      }
+    },
+    "DM Responses": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DM 응답"
+          }
+        }
+      }
+    },
+    "Delivery Unconfirmed": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전송 확인 안 됨"
+          }
+        }
+      }
+    },
+    "Edit Message": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메시지 수정"
+          }
+        }
+      }
+    },
+    "Enter a search to find stickers.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "검색어를 입력해 스티커를 찾아보세요."
+          }
+        }
+      }
+    },
+    "File": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "파일"
+          }
+        }
+      }
+    },
+    "Inbox": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "받은 메시지"
+          }
+        }
+      }
+    },
+    "Input": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "입력"
+          }
+        }
+      }
+    },
+    "Instagram Options…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instagram 옵션…"
+          }
+        }
+      }
+    },
+    "Instagram could not confirm the reply target.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instagram의 답장 대상이 확인되지 않았습니다."
+          }
+        }
+      }
+    },
+    "InstagramDM will reconnect when its window is active.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "InstagramDM 창이 활성화되면 다시 연결합니다."
+          }
+        }
+      }
+    },
+    "Language…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "언어…"
+          }
+        }
+      }
+    },
+    "Load More Conversations": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대화 더 불러오기"
+          }
+        }
+      }
+    },
+    "Loading Conversations…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대화 불러오는 중"
+          }
+        }
+      }
+    },
+    "Loading Earlier Messages…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이전 메시지 불러오는 중"
+          }
+        }
+      }
+    },
+    "Loading Messages…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메시지 불러오는 중"
+          }
+        }
+      }
+    },
+    "Log In to Instagram": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instagram 로그인"
+          }
+        }
+      }
+    },
+    "Logging In…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그인 중"
+          }
+        }
+      }
+    },
+    "Login Required": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그인 필요"
+          }
+        }
+      }
+    },
+    "Media": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미디어"
+          }
+        }
+      }
+    },
+    "Message": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메시지"
+          }
+        }
+      }
+    },
+    "Message Options": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메시지 옵션"
+          }
+        }
+      }
+    },
+    "No additional options to display.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "표시할 추가 옵션이 없습니다."
+          }
+        }
+      }
+    },
+    "No conversations to display": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "표시할 대화가 없습니다"
+          }
+        }
+      }
+    },
+    "No readable messages on this screen.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면에서 읽을 수 있는 메시지가 없습니다."
+          }
+        }
+      }
+    },
+    "No search results": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "검색 결과가 없습니다"
+          }
+        }
+      }
+    },
+    "On": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "켬"
+          }
+        }
+      }
+    },
+    "Open %@": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 열기"
+          }
+        }
+      }
+    },
+    "Open Message Menu": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메시지 메뉴 열기"
+          }
+        }
+      }
+    },
+    "Open Preview": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미리보기 열기"
+          }
+        }
+      }
+    },
+    "Open in Default Browser": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본 브라우저에서 열기"
+          }
+        }
+      }
+    },
+    "Participant": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "참여자"
+          }
+        }
+      }
+    },
+    "Paused": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일시정지"
+          }
+        }
+      }
+    },
+    "Permission Required": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "권한 필요"
+          }
+        }
+      }
+    },
+    "Photo": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사진"
+          }
+        }
+      }
+    },
+    "Post": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "게시물"
+          }
+        }
+      }
+    },
+    "Preparing Playback…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재생 준비 중"
+          }
+        }
+      }
+    },
+    "Read": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "읽음"
+          }
+        }
+      }
+    },
+    "Read by %@": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@님이 읽음"
+          }
+        }
+      }
+    },
+    "Reading Instagram DMs…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DM 화면을 읽는 중입니다."
+          }
+        }
+      }
+    },
+    "Reconnect": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 연결"
+          }
+        }
+      }
+    },
+    "Reel": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "릴스"
+          }
+        }
+      }
+    },
+    "Refresh": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새로 고침"
+          }
+        }
+      }
+    },
+    "Reload Page": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 불러오기"
+          }
+        }
+      }
+    },
+    "Remove %@ Reaction": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 반응 취소"
+          }
+        }
+      }
+    },
+    "Remove Attachment": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "첨부 제거"
+          }
+        }
+      }
+    },
+    "Reply": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "답장"
+          }
+        }
+      }
+    },
+    "Run “%@” in Instagram?": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instagram에서 ‘%1$@’을 실행할까요?"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장"
+          }
+        }
+      }
+    },
+    "Search": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "검색"
+          }
+        }
+      }
+    },
+    "Search Conversations": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대화 검색"
+          }
+        }
+      }
+    },
+    "Search Stickers": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스티커 검색"
+          }
+        }
+      }
+    },
+    "Select a Conversation": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대화 선택"
+          }
+        }
+      }
+    },
+    "Select the message to reply to again.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "답장할 메시지를 다시 선택해 주세요."
+          }
+        }
+      }
+    },
+    "Send": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보내기"
+          }
+        }
+      }
+    },
+    "Send %@": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 보내기"
+          }
+        }
+      }
+    },
+    "Send a Sticker": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스티커 보내기"
+          }
+        }
+      }
+    },
+    "Sent": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전송됨"
+          }
+        }
+      }
+    },
+    "Show Fewer Emoji": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이모지 접기"
+          }
+        }
+      }
+    },
+    "Show More Emoji": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이모지 더 보기"
+          }
+        }
+      }
+    },
+    "Sticker": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스티커"
+          }
+        }
+      }
+    },
+    "Story": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스토리"
+          }
+        }
+      }
+    },
+    "System Language": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시스템 언어"
+          }
+        }
+      }
+    },
+    "The Chromium connection closed.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chromium 연결이 종료됐습니다."
+          }
+        }
+      }
+    },
+    "The DM page parser is missing from the app.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DM 화면 파서가 앱에 포함되지 않았습니다."
+          }
+        }
+      }
+    },
+    "The Instagram input field is unavailable.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instagram 입력란을 사용할 수 없습니다."
+          }
+        }
+      }
+    },
+    "The Other Person Is Typing": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상대가 메시지를 입력 중"
+          }
+        }
+      }
+    },
+    "The composer changed before the message could be sent.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전송 전에 입력란이 바뀌었습니다."
+          }
+        }
+      }
+    },
+    "The conversation changed while attaching the file.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "첨부 도중 대화가 바뀌었습니다."
+          }
+        }
+      }
+    },
+    "The conversation list changed. Refresh it and select the conversation again.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대화 목록이 바뀌었습니다. 새로 고침한 뒤 다시 선택해 주세요."
+          }
+        }
+      }
+    },
+    "The message composer is unavailable.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메시지 입력란을 사용할 수 없습니다."
+          }
+        }
+      }
+    },
+    "The sticker list changed. Select a sticker again.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스티커 목록이 바뀌었습니다. 다시 선택해 주세요."
+          }
+        }
+      }
+    },
+    "This message option is no longer available.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 메시지 옵션은 더 이상 사용할 수 없습니다."
+          }
+        }
+      }
+    },
+    "This window can only open Instagram and Meta login pages.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 로그인 창에서는 Instagram과 Meta 로그인 페이지만 열 수 있습니다."
+          }
+        }
+      }
+    },
+    "Unable to Play.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재생할 수 없습니다."
+          }
+        }
+      }
+    },
+    "Unread": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "읽지 않음"
+          }
+        }
+      }
+    },
+    "Video": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "동영상"
+          }
+        }
+      }
+    },
+    "Voice Message": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음성 메시지"
+          }
+        }
+      }
+    },
+    "WebSocket Frames Received": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "수신 WebSocket 프레임"
+          }
+        }
+      }
+    },
+    "Write a Message": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메시지 쓰기"
+          }
+        }
+      }
+    },
+    "You": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나"
+          }
+        }
+      }
+    },
+    "You received a new message.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새 메시지가 도착했습니다."
+          }
+        }
+      }
+    },
+    "macOS Notifications": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS 알림"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

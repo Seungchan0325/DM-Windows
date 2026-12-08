@@ -5,8 +5,9 @@ Instagram 웹 DM에 연결하는 macOS용 SwiftUI 앱입니다. macOS 14 이상�
 ## 설치와 실행
 
 1. [GitHub 릴리즈](https://github.com/yeonfish6040/DM/releases)에서 ZIP을 내려받아 압축을 풀고, `InstagramDM.app`을 응용 프로그램 폴더로 옮깁니다. 소스에서 실행하려면 `InstagramDM.xcodeproj`의 `InstagramDM` 스킴을 빌드합니다.
-2. Chrome이 자동으로 연결되지 않으면 **Chromium 선택…**에서 Chrome for Testing, Chrome 또는 Chromium 앱을 지정합니다.
-3. **Instagram 로그인**을 누르고 앱에 표시되는 Instagram 공식 페이지에서 로그인합니다. 추가 인증이 뜨면 같은 화면에서 완료합니다. 로그인 완료를 감지하면 앱이 받은편지함으로 이동하고 Chromium에 세션을 넘깁니다.
+2. 처음 실행하면 앱 언어를 선택합니다. 기본값은 **시스템 언어**이며, **한국어** 또는 **English**를 직접 선택할 수도 있습니다. 이후에는 앱 메뉴의 **언어…**에서 변경합니다.
+3. Chrome이 자동으로 연결되지 않으면 **Chromium 선택…**에서 Chrome for Testing, Chrome 또는 Chromium 앱을 지정합니다.
+4. **Instagram 로그인**을 누르고 앱에 표시되는 Instagram 공식 페이지에서 로그인합니다. 추가 인증이 뜨면 같은 화면에서 완료합니다. 로그인 완료를 감지하면 앱이 받은편지함으로 이동하고 Chromium에 세션을 넘깁니다.
 
 앱은 `~/Library/Application Support/InstagramDM/Chromium`에 자체 브라우저 프로필을 둡니다. 기본 브라우저 프로필과 별개이며, 앱과 Chromium은 로컬 파이프로 통신합니다.
 
