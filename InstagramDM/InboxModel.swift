@@ -24,15 +24,42 @@ final class InboxModel: ObservableObject {
     @Published private(set) var sending = false
     @Published private(set) var importingSession = false
     @Published private(set) var resolvingAttachmentID: String?
+    @Published private(set) var reactingMessageID: String?
+    @Published private(set) var recoveringLatest = false
+    @Published private(set) var inspectingMessageOptions = false
     @Published var actionError: String?
     @Published private(set) var notificationStatus = "확인 중"
 
+    private struct PendingSend {
+        var message: Message
+        var baseline: [Message]
+        var deadline: ContinuousClock.Instant?
+
+        func matches(_ incoming: Message) -> Bool {
+            guard incoming.outgoing else { return false }
+            if let attachment = message.attachments.first {
+                return incoming.attachments.contains { displayed in
+                    if displayed.kind == attachment.kind { return true }
+                    guard attachment.kind == .sticker, displayed.kind == .image,
+                          let expected = attachment.thumbnailURL?.path else { return false }
+                    return displayed.thumbnailURL?.path == expected || displayed.sourceURL?.path == expected
+                }
+            }
+            return incoming.attachments.isEmpty
+                && incoming.body.split(whereSeparator: \.isWhitespace) == message.body.split(whereSeparator: \.isWhitespace)
+        }
+    }
+
+    private var confirmedMessages: [Message] = []
+    private var pendingSends: [String: [PendingSend]] = [:]
     private var executable: URL?
     private var browser: InstagramBrowser?
     @Published private(set) var isFocused = false
     private var work: Task<Void, Never>?
     private var pagination: Task<Void, Never>?
     private var historyPagination: Task<Void, Never>?
+    private var historyCursor = 0.0
+    private var historyExhausted = false
     private var messageThread: String?
     private var tabSwitch: Task<Void, Never>?
     private var notificationPolling: Task<Void, Never>?
@@ -40,7 +67,11 @@ final class InboxModel: ObservableObject {
     private let profile = URL.applicationSupportDirectory
         .appending(path: "InstagramDM/Chromium", directoryHint: .isDirectory)
 
-    var canSend: Bool { isFocused && state == .ready && selectedThread != nil && snapshot?.thread == selectedThread && snapshot?.canSend == true && !sending }
+    var canSend: Bool {
+        isFocused && state == .ready && selectedThread != nil && snapshot?.thread == selectedThread
+            && snapshot?.canSend == true && !sending && !loadingOlder && resolvingAttachmentID == nil
+            && reactingMessageID == nil && !recoveringLatest && !inspectingMessageOptions
+    }
     var hasCurrentTranscript: Bool {
         selectedThread != nil && messageThread == selectedThread && snapshot?.thread == selectedThread
     }
@@ -83,7 +114,10 @@ final class InboxModel: ObservableObject {
     }
 
     func updateFocus() {
-        let focused = NSApp.isActive && NSApp.keyWindow?.identifier?.rawValue == "InstagramDM.Inbox"
+        let inboxID = NSUserInterfaceItemIdentifier("InstagramDM.Inbox")
+        let keyWindow = NSApp.keyWindow
+        let focused = NSApp.isActive && keyWindow != nil
+            && (keyWindow?.identifier == inboxID || NSApp.mainWindow?.identifier == inboxID)
         guard focused != isFocused else { return }
         isFocused = focused
         if !focused {
@@ -143,7 +177,9 @@ final class InboxModel: ObservableObject {
 
     func loadOlderMessages() {
         guard state == .ready, isFocused, canLoadOlder, historyPagination == nil,
-              resolvingAttachmentID == nil, let thread = selectedThread, let browser else { return }
+              resolvingAttachmentID == nil, reactingMessageID == nil, !sending, !recoveringLatest,
+              !inspectingMessageOptions,
+              let thread = selectedThread, let browser else { return }
         historyAnchor = nil
         loadingOlder = true
         historyPagination = Task { [weak self] in
@@ -152,27 +188,66 @@ final class InboxModel: ObservableObject {
                 loadingOlder = false
                 historyPagination = nil
             }
-            let first = messages.first?.id
             do {
+                let first = messages.first?.id
+                _ = try await browser.scrollHistory(thread: thread, to: historyCursor)
+                let cachedLocators = Set(confirmedMessages.map(\.browserLocator))
+                var lastAligned: Double?
+                var step = 0.55
+                var soughtOlder = 0
+                var searchingNewer = false
                 for _ in 0..<12 {
-                    try Task.checkCancellation()
-                    let moved = try await browser.scrollHistory(thread: thread)
+                    var aligned: Snapshot?
+                    var containsCachedRows = false
                     for _ in 0..<5 {
                         try await Task.sleep(for: .milliseconds(160))
                         let result = try await browser.snapshot()
                         try Task.checkCancellation()
                         guard result.thread == thread, selectedThread == thread else { return }
-                        canLoadOlder = result.historyOffset + 1 < result.historyExtent
-                        let earlier = Message.prependHistory(result.messages, to: messages)
+                        guard let earlier = Message.prependHistory(result.messages, to: confirmedMessages) else {
+                            aligned = nil
+                            containsCachedRows = result.messages.contains { cachedLocators.contains($0.browserLocator) }
+                            continue
+                        }
+                        aligned = result
                         if earlier.first?.id != first {
+                            historyCursor = result.historyOffset
                             historyAnchor = first
-                            messages = earlier
+                            confirmedMessages = earlier
+                            refreshTranscript()
                             // Let the native scroll view restore its anchor before allowing another page.
                             try await Task.sleep(for: .milliseconds(400))
                             return
                         }
+                        if result.historyOffset + 1 < result.historyExtent { break }
                     }
-                    if !moved && !canLoadOlder { return }
+                    guard let aligned else {
+                        if let lastAligned, step > 0.15 {
+                            step /= 2
+                            _ = try await browser.scrollHistory(thread: thread, to: lastAligned)
+                            guard try await browser.scrollHistory(thread: thread, step: step) else { return }
+                        } else if lastAligned == nil {
+                            if !searchingNewer, containsCachedRows || soughtOlder < 3 {
+                                soughtOlder += 1
+                                if try await browser.scrollHistory(thread: thread, step: 0.35) { continue }
+                            }
+                            if !searchingNewer {
+                                searchingNewer = true
+                                _ = try await browser.scrollHistory(thread: thread, to: historyCursor)
+                            }
+                            guard try await browser.scrollHistory(thread: thread, step: -0.35) else { return }
+                        } else {
+                            return
+                        }
+                        continue
+                    }
+                    lastAligned = aligned.historyOffset
+                    if aligned.historyOffset + 1 >= aligned.historyExtent {
+                        historyExhausted = true
+                        canLoadOlder = false
+                        return
+                    }
+                    guard try await browser.scrollHistory(thread: thread, step: step) else { return }
                 }
             } catch {
                 if !Task.isCancelled { actionError = error.localizedDescription }
@@ -180,16 +255,101 @@ final class InboxModel: ObservableObject {
         }
     }
 
-    private func updateMessages(from snapshot: Snapshot, reset: Bool = false) {
-        canLoadOlder = snapshot.historyOffset + 1 < snapshot.historyExtent
+    private func updateMessages(from snapshot: Snapshot, reset: Bool = false) -> Bool {
         if reset || messageThread != snapshot.thread {
             messageThread = snapshot.thread
             historyAnchor = nil
-            messages = []
+            historyCursor = 0
+            historyExhausted = false
+            confirmedMessages = []
+            refreshTranscript()
         }
-        guard snapshot.thread != nil, !snapshot.messages.isEmpty else { return }
-        let merged = Message.mergeWindow(snapshot.messages, into: messages, towardHistory: snapshot.historyOffset > 1)
-        if messages != merged { messages = merged }
+        canLoadOlder = !historyExhausted && snapshot.historyExtent > 1
+        let visible = snapshot.messages.filter { $0.delivery == nil }
+        guard let thread = snapshot.thread, !visible.isEmpty else {
+            if let thread = snapshot.thread { acceptLatest(confirmedMessages, thread: thread) }
+            return true
+        }
+        guard let merged = Message.appendLatest(visible, to: confirmedMessages) else { return false }
+        acceptLatest(merged, thread: thread)
+        return true
+    }
+
+    private func acceptLatest(_ merged: [Message], thread: String) {
+        guard var pending = pendingSends[thread] else {
+            confirmedMessages = merged
+            refreshTranscript()
+            return
+        }
+        var confirmed = merged
+        var starts: [String: Int] = [:]
+        for entry in pending {
+            if !confirmedMessages.isEmpty || entry.baseline.isEmpty {
+                starts[entry.message.id] = confirmedMessages.count
+            } else if let joined = Message.appendLatest(merged, to: entry.baseline) {
+                starts[entry.message.id] = merged.count - (joined.count - entry.baseline.count)
+            }
+        }
+        for index in confirmed.indices.dropFirst(confirmedMessages.count) {
+            guard let match = pending.firstIndex(where: { entry in
+                guard let start = starts[entry.message.id], index >= start else { return false }
+                return entry.matches(confirmed[index])
+            }) else { continue }
+            confirmed[index].keepIdentity(of: pending.remove(at: match).message)
+        }
+        for index in pending.indices {
+            if let deadline = pending[index].deadline, deadline <= .now {
+                pending[index].message.markUnconfirmed()
+            }
+            if !confirmed.isEmpty, starts[pending[index].message.id] != nil {
+                pending[index].baseline = Array(confirmed.suffix(6))
+            }
+        }
+        confirmedMessages = confirmed
+        pendingSends[thread] = pending.isEmpty ? nil : pending
+        refreshTranscript()
+    }
+
+    private func refreshTranscript() {
+        let queued = messageThread.flatMap { pendingSends[$0] } ?? []
+        let displayed = confirmedMessages + queued.map(\.message)
+        if displayed != messages { messages = displayed }
+    }
+
+    private func recoverLatest(_ latest: Snapshot, browser: InstagramBrowser) async throws {
+        guard let thread = latest.thread, resolvingAttachmentID == nil, reactingMessageID == nil,
+              !sending, !loadingOlder, !inspectingMessageOptions,
+              let initial = Message.appendLatest(latest.messages.filter { $0.delivery == nil }, to: []) else { return }
+        recoveringLatest = true
+        defer { recoveringLatest = false }
+        var bridge = initial
+        var lastAligned = 0.0
+        var step = 0.55
+        for _ in 0..<38 {
+            try Task.checkCancellation()
+            guard isFocused, selectedThread == thread,
+                  try await browser.scrollHistory(thread: thread, step: step) else { break }
+            try await Task.sleep(for: .milliseconds(160))
+            let sample = try await browser.snapshot()
+            try Task.checkCancellation()
+            guard isFocused, selectedThread == thread, sample.thread == thread else { return }
+            let visible = sample.messages.filter { $0.delivery == nil }
+            if let joined = Message.appendLatest(visible, to: confirmedMessages),
+               let all = Message.appendLatest(bridge, to: joined) {
+                acceptLatest(all, thread: thread)
+                break
+            }
+            if let extended = Message.prependHistory(visible, to: bridge) {
+                bridge = extended
+                lastAligned = sample.historyOffset
+            } else if step > 0.15 {
+                step /= 2
+                _ = try await browser.scrollHistory(thread: thread, to: lastAligned)
+            } else {
+                break
+            }
+        }
+        if isFocused, selectedThread == thread { _ = try await browser.scrollHistory(thread: thread, to: 0) }
     }
 
     private func mergeConversations(from snapshot: Snapshot) {
@@ -209,7 +369,8 @@ final class InboxModel: ObservableObject {
     }
 
     func select(_ id: String?) {
-        guard state == .ready, isFocused, selected != id, resolvingAttachmentID == nil else { return }
+        guard state == .ready, isFocused, selected != id,
+              resolvingAttachmentID == nil, reactingMessageID == nil, !sending, !inspectingMessageOptions else { return }
         pagination?.cancel()
         historyPagination?.cancel()
         guard let id else {
@@ -300,7 +461,7 @@ final class InboxModel: ObservableObject {
                         for row in updates {
                             let content = UNMutableNotificationContent()
                             content.title = row.name
-                            content.body = "새 메시지가 도착했습니다."
+                            content.body = detector.notificationBody(for: row)
                             content.sound = .default
                             try? await center.add(UNNotificationRequest(
                                 identifier: UUID().uuidString, content: content, trigger: nil
@@ -356,8 +517,11 @@ final class InboxModel: ObservableObject {
                     if conversationReady && (result.thread == nil || !result.messages.isEmpty || showEmpty) {
                         mergeConversations(from: result)
                         snapshot = result
-                        if !loadingOlder {
-                            updateMessages(from: result, reset: resetMessageWindow)
+                        if !loadingOlder && resolvingAttachmentID == nil && result.historyOffset <= 1 {
+                            if !updateMessages(from: result, reset: resetMessageWindow) {
+                                try? await recoverLatest(result, browser: browser)
+                                try Task.checkCancellation()
+                            }
                             resetMessageWindow = false
                         }
                         let typingRow = result.conversations.first { $0.id == selected }?.preview
@@ -365,6 +529,13 @@ final class InboxModel: ObservableObject {
                         network = browser.network
                         state = .ready
                         startNotificationPolling(browser)
+                        if !loadingOlder, resolvingAttachmentID == nil, reactingMessageID == nil, !sending,
+                           !inspectingMessageOptions,
+                           let thread = result.thread,
+                           result.historyOffset > 1,
+                           (try? await browser.scrollHistory(thread: thread, to: 0)) == true {
+                            continue
+                        }
                     }
                 }
             }
@@ -384,7 +555,7 @@ final class InboxModel: ObservableObject {
 
     func resolveAttachment(_ attachment: MessageAttachment, message: Message) async -> MessageAttachment? {
         guard attachment.requiresResolution else { return attachment }
-        guard isFocused, state == .ready, resolvingAttachmentID == nil,
+        guard isFocused, state == .ready, resolvingAttachmentID == nil, reactingMessageID == nil, !sending,
               let browser, let thread = selectedThread else { return nil }
         historyPagination?.cancel()
         resolvingAttachmentID = message.id + ":" + attachment.id
@@ -399,15 +570,122 @@ final class InboxModel: ObservableObject {
         }
     }
 
-    func send(_ text: String, thread: String) async -> Bool {
+    func send(_ text: String, thread: String, replyingTo originalID: String?, quote: Message.Quote?) async -> Bool {
+        let target = originalID.flatMap(messageTarget)
+        if originalID != nil, target == nil {
+            actionError = "답장할 메시지를 다시 선택해 주세요."
+            return false
+        }
+        let outgoing = Message.pending(body: text, attachments: [], quote: quote)
+        return await sendOutgoing(outgoing, thread: thread) { browser in
+            try await browser.send(text, thread: thread, reply: target)
+        }
+    }
+
+    private func messageTarget(_ id: String) -> (MessageReference, Message)? {
+        guard let index = confirmedMessages.firstIndex(where: { $0.id == id }) else { return nil }
+        let message = confirmedMessages[index]
+        let reference = MessageReference(message,
+            previous: index > 0 ? confirmedMessages[index - 1] : nil,
+            next: index + 1 < confirmedMessages.count ? confirmedMessages[index + 1] : nil)
+        return (reference, message)
+    }
+
+    func react(_ emoji: String, to message: Message) async {
+        guard canSend, let browser, let thread = selectedThread,
+              let (reference, target) = messageTarget(message.id) else { return }
+        reactingMessageID = message.id
+        actionError = nil
+        defer { reactingMessageID = nil }
+        do {
+            if let reactions = try await browser.react(emoji, reference: reference, message: target, thread: thread),
+               selectedThread == thread, let updated = confirmedMessages.firstIndex(where: { $0.id == message.id }) {
+                confirmedMessages[updated].updateReactions(reactions)
+                refreshTranscript()
+            }
+        } catch {
+            if selectedThread == thread { actionError = error.localizedDescription }
+        }
+    }
+
+    func openMessageOptions(_ message: Message, thread: String) async throws -> MessageOptions {
+        guard canSend, thread == selectedThread, let browser,
+              let (reference, target) = messageTarget(message.id) else { throw SessionError.paused }
+        inspectingMessageOptions = true
+        do {
+            let options = try await browser.messageOptions(reference: reference, message: target, thread: thread)
+            try Task.checkCancellation()
+            return options
+        } catch {
+            await closeMessageOptions(thread: thread)
+            throw error
+        }
+    }
+
+    func chooseMessageOption(_ id: String, thread: String) async throws -> MessageOptions? {
+        guard inspectingMessageOptions, thread == selectedThread, isFocused, let browser else { throw SessionError.paused }
+        return try await browser.chooseMessageOption(id, thread: thread)
+    }
+
+    func updateMessageOptionField(_ id: String, value: String, thread: String) async throws -> MessageOptions? {
+        guard inspectingMessageOptions, thread == selectedThread, isFocused, let browser else { throw SessionError.paused }
+        return try await browser.updateMessageOptionField(id, value: value, thread: thread)
+    }
+
+    func closeMessageOptions(thread: String) async {
+        guard inspectingMessageOptions, selectedThread == thread else { return }
+        defer { inspectingMessageOptions = false }
+        await browser?.closeMessageOptions(thread: thread)
+    }
+
+    func sendMedia(_ file: URL, kind: MessageAttachment.Kind, thread: String) async -> Bool {
+        let preview = MessageAttachment(id: "upload", kind: kind, thumbnailURL: nil, sourceURL: nil,
+                                        title: file.lastPathComponent, requiresResolution: false)
+        return await sendOutgoing(.pending(body: "", attachments: [preview], quote: nil), thread: thread) { browser in
+            _ = try await browser.scrollHistory(thread: thread, to: 0)
+            guard self.selectedThread == thread, self.isFocused else { throw SessionError.paused }
+            try await browser.sendMedia(file, kind: kind, thread: thread)
+        }
+    }
+
+    func stickers(matching query: String, thread: String) async throws -> [StickerOption] {
+        guard canSend, thread == selectedThread, let browser else { throw SessionError.paused }
+        return try await browser.stickers(matching: query, thread: thread)
+    }
+
+    func closeStickers(thread: String) async {
+        guard thread == selectedThread, isFocused else { return }
+        try? await browser?.closeStickers(thread: thread)
+    }
+
+    func sendSticker(_ option: StickerOption, thread: String) async -> Bool {
+        let preview = MessageAttachment(id: "sticker", kind: .sticker, thumbnailURL: option.thumbnailURL,
+                                        sourceURL: nil, title: option.title, requiresResolution: false)
+        return await sendOutgoing(.pending(body: "", attachments: [preview], quote: nil), thread: thread) { browser in
+            try await browser.sendSticker(option, thread: thread)
+        }
+    }
+
+    private func sendOutgoing(_ outgoing: Message, thread: String,
+                              perform: (InstagramBrowser) async throws -> Void) async -> Bool {
         guard canSend, thread == selectedThread, let browser else { return false }
         sending = true
+        actionError = nil
+        pendingSends[thread, default: []].append(PendingSend(message: outgoing, baseline: Array(confirmedMessages.suffix(6))))
+        refreshTranscript()
         defer { sending = false }
         do {
-            try await browser.send(text, thread: thread)
-            return true
+            try await perform(browser)
+            if let index = pendingSends[thread]?.firstIndex(where: { $0.message.id == outgoing.id }) {
+                pendingSends[thread]?[index].deadline = .now + .seconds(15)
+            }
+            return selectedThread == thread
         } catch {
-            actionError = error.localizedDescription
+            if confirmedMessages.contains(where: { $0.id == outgoing.id }) { return true }
+            pendingSends[thread]?.removeAll(where: { $0.message.id == outgoing.id })
+            if pendingSends[thread]?.isEmpty == true { pendingSends[thread] = nil }
+            refreshTranscript()
+            if selectedThread == thread { actionError = error.localizedDescription }
             return false
         }
     }
@@ -422,7 +700,9 @@ final class InboxModel: ObservableObject {
         canLoadMore = false
         farthestInboxPosition = 0
         snapshot = nil
-        messages = []
+        confirmedMessages = []
+        pendingSends = [:]
+        refreshTranscript()
         historyAnchor = nil
         remoteTyping = false
         messageThread = nil
@@ -511,6 +791,12 @@ struct InboxNotificationDetector {
     private var initialized = false
     private var emptySamples = 0
 
+    func notificationBody(for row: Conversation) -> String {
+        let preview = Self.cleanedPreview(row.preview)
+        guard !preview.isEmpty, !Self.isTransient(preview) else { return "새 메시지가 도착했습니다." }
+        return preview.count > 180 ? String(preview.prefix(180)) + "…" : preview
+    }
+
     mutating func update(_ rows: [Conversation], excluding openConversation: String?) -> [Conversation] {
         // A briefly empty virtual list should not alert on all existing messages as it fills in.
         guard !rows.isEmpty else {
@@ -527,15 +813,21 @@ struct InboxNotificationDetector {
         guard initialized else { return [] }
 
         return rows.enumerated().compactMap { index, row in
-            let preview = row.preview.trimmingCharacters(in: .whitespacesAndNewlines)
+            let preview = Self.cleanedPreview(row.preview)
             guard row.id != openConversation, row.unread, !preview.isEmpty, !Self.isTransient(preview),
                   preview.range(of: #"^(?:You|회원님|나)\s*:"#,
                                 options: [.regularExpression, .caseInsensitive]) == nil else { return nil }
             if let old = previous[row.id] {
-                return !old.unread || old.preview != row.preview ? row : nil
+                return !old.unread || Self.cleanedPreview(old.preview) != preview ? row : nil
             }
             return index < 2 ? row : nil
         }
+    }
+
+    private static func cleanedPreview(_ preview: String) -> String {
+        preview.replacingOccurrences(of: #"\s+·\s+(?:\d+\s*(?:[smhdw]|초|분|시간|일|주)(?:\s+전)?|now|방금)\s*$"#,
+                                     with: "", options: [.regularExpression, .caseInsensitive])
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private static func isTransient(_ preview: String) -> Bool {

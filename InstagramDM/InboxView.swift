@@ -1,6 +1,7 @@
 import AppKit
 import AVKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct InboxView: View {
     @Environment(\.colorScheme) private var colorScheme
@@ -9,12 +10,23 @@ struct InboxView: View {
     @ObservedObject var model: InboxModel
     @State private var search = ""
     @State private var drafts: [String: String] = [:]
+    @State private var replyDrafts: [String: ReplyDraft] = [:]
+    @FocusState private var composerFocused: Bool
+    @State private var mediaDrafts: [String: URL] = [:]
+    @State private var importingMedia = false
+    @State private var importThread: String?
+    @State private var showsStickers = false
     @State private var showConnection = false
     @State private var lastAutomaticPage: String?
     @State private var hoveredConversation: String?
+    @State private var hoveredMessage: String?
+    @FocusState private var focusedMessage: String?
+    @State private var reactionPickerMessage: String?
+    @State private var contextMenuMessage: String?
+    @State private var messageOptionsRequest: OptionsRequest?
     @State private var openedAttachment: MessageAttachment?
-    @State private var lastAutomaticHistory: String?
     @State private var transcriptViewport = TranscriptViewport()
+    @State private var positionedTranscript: String?
 
     private var palette: InboxPalette { InboxPalette(dark: colorScheme == .dark) }
     private var accent: Color { palette.accent }
@@ -38,6 +50,23 @@ struct InboxView: View {
         .tint(accent)
         .sheet(item: $openedAttachment) { attachment in
             MediaPreview(attachment: attachment, palette: palette)
+        }
+        .sheet(item: $messageOptionsRequest) { request in
+            MessageOptionsPanel(model: model, message: request.message, thread: request.thread)
+        }
+        .fileImporter(isPresented: $importingMedia, allowedContentTypes: [.image, .movie]) { result in
+            guard let thread = importThread else { return }
+            importThread = nil
+            switch result {
+            case .success(let url): mediaDrafts[thread] = url
+            case .failure(let error): model.actionError = error.localizedDescription
+            }
+        }
+        .onChange(of: model.selectedThread) { _, _ in
+            showsStickers = false
+            hoveredMessage = nil
+            reactionPickerMessage = nil
+            contextMenuMessage = nil
         }
     }
 
@@ -244,6 +273,16 @@ struct InboxView: View {
                 .background(palette.selected, in: Capsule())
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("메시지 불러오는 중")
+            } else if model.loadingOlder {
+                if reduceMotion {
+                    Image(systemName: "hourglass")
+                        .foregroundStyle(palette.muted)
+                        .accessibilityLabel("이전 메시지 불러오는 중")
+                } else {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel("이전 메시지 불러오는 중")
+                }
             } else if model.state == .paused || !model.isFocused {
                 Label(model.state == .paused ? "연결 일시정지" : "백그라운드 연결",
                       systemImage: model.state == .paused ? "pause.circle" : "rectangle.on.rectangle")
@@ -266,7 +305,12 @@ struct InboxView: View {
             threadHeader
             panelRule
             ConversationMotion(ready: thread != nil, palette: palette) {
-                if let thread { transcript(thread).id(thread) }
+                if let thread {
+                    GeometryReader { viewport in
+                        transcript(thread, viewportHeight: viewport.size.height)
+                    }
+                    .id(thread)
+                }
             }
             panelRule
             if let thread {
@@ -283,20 +327,17 @@ struct InboxView: View {
         }
     }
 
-    private func transcript(_ id: String) -> some View {
-        ScrollViewReader { proxy in
+    private func transcript(_ id: String, viewportHeight: CGFloat) -> some View {
+        let requestHistory = historyScrollAction(thread: id)
+        return ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 17) {
-                    if model.canLoadOlder || model.loadingOlder || lastAutomaticHistory?.hasPrefix(id + ":") == true {
-                        historyControl(thread: id)
-                    }
+                // Measuring the loaded rows together keeps the splice stable as the clip moves.
+                VStack(alignment: .leading, spacing: 17) {
                     ForEach(model.messages) { message in
                         messageRow(message)
                             .background {
-                                if message.id == (model.historyAnchor ?? model.messages.first?.id) {
-                                    TranscriptMarker(viewport: transcriptViewport, id: message.id)
-                                        .accessibilityHidden(true)
-                                }
+                                TranscriptMarker(viewport: transcriptViewport, messageID: message.id)
+                                    .accessibilityHidden(true)
                             }
                             .id(message.id)
                             .transition(reduceMotion ? .identity : .messageArrival)
@@ -314,37 +355,48 @@ struct InboxView: View {
                     }
                 }
                 .padding([.horizontal, .top], 20)
+                .frame(minHeight: viewportHeight, alignment: .bottom)
                 .background(
-                    TranscriptScrollLink(viewport: transcriptViewport,
-                                         onScroll: historyScrollAction(thread: id))
+                    TranscriptScrollLink(viewport: transcriptViewport, onScroll: requestHistory)
                         .accessibilityHidden(true)
                 )
                 .animation(reduceMotion || model.loadingOlder ? nil : .messageArrival,
                            value: model.messages.last?.id)
             }
-            .initialTranscriptAnchor()
+            .transaction { transaction in
+                if #available(macOS 15, *), model.loadingOlder {
+                    transaction.scrollContentOffsetAdjustmentBehavior = .disabled
+                }
+            }
             .onReceive(model.$messages) { next in
-                if !model.loadingOlder, let newTail = next.last?.id, model.messages.last?.id != newTail {
+                guard model.selectedThread == id, positionedTranscript == id else { return }
+                if let oldest = model.messages.first?.id, model.historyAnchor == oldest,
+                   next.first?.id != oldest, next.contains(where: { $0.id == oldest }) {
+                    transcriptViewport.capturePrepend()
+                } else if !model.loadingOlder, let newTail = next.last?.id, model.messages.last?.id != newTail {
                     transcriptViewport.planMessageArrival(newTail)
                 }
             }
-            .onReceive(model.$historyAnchor) { anchor in
-                if let anchor { transcriptViewport.capture(anchor) }
-                else { transcriptViewport.clear() }
-            }
             .onChange(of: model.messages.first?.id) { previousFirst, _ in
                 guard let previousFirst, model.historyAnchor == previousFirst else { return }
-                Task { await transcriptViewport.restore(previousFirst) }
+                transcriptViewport.restorePrepend()
             }
-            .onChange(of: model.messages.last?.id, initial: true) { previous, last in
-                guard last != nil, !model.loadingOlder else { return }
-                if previous == nil {
+            .onChange(of: Self.historyReady(model)) { _, ready in
+                if ready { requestHistory(false) }
+            }
+            .onChange(of: model.messages.last?.id, initial: true) { _, last in
+                guard let last, !model.loadingOlder else { return }
+                if positionedTranscript != id {
                     Task {
-                        if await transcriptViewport.scrollToLatest(animated: false) == false {
-                            proxy.scrollTo(ThreadScrollEnd.bottom, anchor: .bottom)
-                        }
+                        try? await Task.sleep(for: .milliseconds(16))
+                        guard model.selectedThread == id, !Task.isCancelled else { return }
+                        proxy.scrollTo(ThreadScrollEnd.bottom, anchor: .bottom)
+                        _ = await transcriptViewport.scrollToLatest(animated: false)
+                        guard model.selectedThread == id, !Task.isCancelled else { return }
+                        positionedTranscript = id
+                        requestHistory(false)
                     }
-                } else if let last, transcriptViewport.shouldFollowArrival(last) {
+                } else if transcriptViewport.shouldFollowArrival(last) {
                     Task {
                         if await transcriptViewport.scrollToLatest(animated: !reduceMotion) == false {
                             withAnimation(reduceMotion ? nil : .messageArrival) {
@@ -359,67 +411,119 @@ struct InboxView: View {
                     Task { _ = await transcriptViewport.scrollToLatest(animated: !reduceMotion) }
                 }
             }
+            .onDisappear {
+                if positionedTranscript == id {
+                    positionedTranscript = nil
+                    transcriptViewport.resetHistory()
+                }
+            }
         }
     }
 
     private func composerBar(_ id: String) -> some View {
-        VStack(spacing: 0) {
+        let reply = replyDrafts[id]
+        return VStack(spacing: 0) {
             if let error = model.actionError {
                 Text(error).font(.caption).foregroundStyle(.secondary).padding(.top, 8)
             }
+            if let reply {
+                HStack(spacing: 10) {
+                    replyExcerpt(reply.quote)
+                    Spacer(minLength: 8)
+                    Button { replyDrafts[id] = nil } label: {
+                        Image(systemName: "xmark")
+                            .font(.caption.weight(.semibold))
+                            .frame(width: 26, height: 26)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(model.sending)
+                    .help("답장 취소")
+                    .accessibilityLabel("답장 취소")
+                }
+                .padding([.horizontal, .top], 15)
+            } else if let file = mediaDrafts[id] {
+                HStack(spacing: 8) {
+                    Label(file.lastPathComponent, systemImage: mediaKind(file) == .video ? "film" : "photo")
+                        .lineLimit(1)
+                    Button {
+                        mediaDrafts[id] = nil
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(model.sending)
+                    .accessibilityLabel("첨부 제거")
+                    Spacer()
+                }
+                .font(.caption)
+                .foregroundStyle(palette.muted)
+                .padding([.horizontal, .top], 15)
+            }
             HStack(spacing: 10) {
+                Button {
+                    importThread = id
+                    importingMedia = true
+                } label: {
+                    Image(systemName: "paperclip").frame(width: 23, height: 26)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(palette.muted)
+                .disabled(!model.canSend || reply != nil)
+                .help("사진 또는 동영상 첨부")
+                .accessibilityLabel("사진 또는 동영상 첨부")
+                Button {
+                    showsStickers.toggle()
+                } label: {
+                    Image(systemName: "face.smiling").frame(width: 23, height: 26)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(palette.muted)
+                .disabled(!model.canSend || reply != nil)
+                .help("스티커 보내기")
+                .accessibilityLabel("스티커 보내기")
+                .popover(isPresented: $showsStickers, arrowEdge: .bottom) {
+                    StickerPicker(model: model, thread: id, palette: palette) { showsStickers = false }
+                }
                 TextField("메시지 쓰기", text: Binding(
                     get: { drafts[id, default: ""] }, set: { drafts[id] = $0 }
                 ))
+                .focused($composerFocused)
                 .textFieldStyle(.plain)
                 .padding(.horizontal, 10)
                 .frame(height: 30)
                 .background(palette.field, in: RoundedRectangle(cornerRadius: 8))
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(palette.rule, lineWidth: 1))
                 .onSubmit { submit(id) }
-                Button { submit(id) } label: { Label("보내기", systemImage: "arrow.up") }
+                Button { submit(id) } label: {
+                    if model.sending { ProgressView().controlSize(.small) }
+                    else { Label("보내기", systemImage: "arrow.up") }
+                }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
                     .tint(palette.action)
-                    .disabled(!model.canSend || drafts[id, default: ""].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(!model.canSend || ((mediaDrafts[id] == nil || reply != nil)
+                        && drafts[id, default: ""].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
             }
             .padding(15)
             .background(palette.chrome)
         }
     }
 
-    private func historyScrollAction(thread: String) -> @MainActor () -> Void {
-        let lastRequest = $lastAutomaticHistory
-        return { [weak model, weak transcriptViewport] in
-            guard let model, let viewport = transcriptViewport,
-                  model.state == .ready, model.isFocused, model.canLoadOlder, !model.loadingOlder,
-                  viewport.isNearOldest, let oldest = model.messages.first?.id else { return }
-            let key = thread + ":" + oldest
-            guard lastRequest.wrappedValue != key else { return }
-            lastRequest.wrappedValue = key
-            model.loadOlderMessages()
-        }
+    private static func historyReady(_ model: InboxModel) -> Bool {
+        model.state == .ready && model.isFocused && model.canLoadOlder && !model.loadingOlder
+            && !model.recoveringLatest && !model.sending && model.resolvingAttachmentID == nil
+            && model.reactingMessageID == nil
     }
 
-    private func historyControl(thread: String) -> some View {
-        let head = model.messages.first.map { thread + ":" + $0.id }
-        let trigger = PagingTrigger(lastID: head, loading: model.loadingOlder,
-                                    ready: model.state == .ready && model.isFocused)
-        return Button { model.loadOlderMessages() } label: {
-            if model.loadingOlder {
-                ProgressView("이전 메시지 불러오는 중").controlSize(.small)
-            } else if model.canLoadOlder {
-                Label("이전 메시지 불러오기", systemImage: "chevron.up")
-            } else {
-                Text("이전 메시지가 없습니다")
-            }
+    private func historyScrollAction(thread: String) -> @MainActor (Bool) -> Void {
+        let positioned = $positionedTranscript
+        return { [weak model, weak transcriptViewport] isScrolling in
+            guard let model, let viewport = transcriptViewport,
+                  positioned.wrappedValue == thread, model.selectedThread == thread,
+                  Self.historyReady(model), let oldest = model.messages.first?.id,
+                  viewport.shouldLoadHistory(oldest: oldest, isScrolling: isScrolling) else { return }
+            model.loadOlderMessages()
         }
-        .font(.caption)
-        .buttonStyle(.borderless)
-        .foregroundStyle(palette.muted)
-        .disabled(model.loadingOlder || !model.canLoadOlder || !trigger.ready)
-        .frame(maxWidth: .infinity, minHeight: 30)
-        .task(id: trigger) { historyScrollAction(thread: thread)() }
     }
 
     private enum ThreadScrollEnd { case bottom }
@@ -437,41 +541,224 @@ struct InboxView: View {
             VStack(alignment: message.outgoing ? .trailing : .leading, spacing: 5) {
                 Text(sender).font(.caption.weight(.semibold)).foregroundStyle(palette.muted)
                     .lineLimit(1)
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(message.attachments) { attachment in
-                        AttachmentCard(attachment: attachment, palette: palette,
-                                       resolving: model.resolvingAttachmentID == message.id + ":" + attachment.id) {
-                            Task {
-                                if let ready = await model.resolveAttachment(attachment, message: message) {
-                                    show(ready)
+                HStack(spacing: 5) {
+                    if message.outgoing { messageActions(message) }
+                    VStack(alignment: .leading, spacing: 8) {
+                        if let quote = message.quote { replyExcerpt(quote) }
+                        ForEach(message.attachments) { attachment in
+                            AttachmentCard(attachment: attachment, palette: palette,
+                                           resolving: model.resolvingAttachmentID == message.id + ":" + attachment.id) {
+                                Task {
+                                    if let ready = await model.resolveAttachment(attachment, message: message) {
+                                        show(ready)
+                                    }
                                 }
                             }
+                            .disabled(message.delivery != nil)
+                        }
+                        if !message.body.isEmpty {
+                            Text(message.body)
+                                .font(.system(size: 13))
+                                .lineSpacing(3)
+                                .textSelection(.enabled)
                         }
                     }
-                    if !message.body.isEmpty {
-                        Text(message.body)
-                            .font(.system(size: 13))
-                            .lineSpacing(3)
-                            .textSelection(.enabled)
+                    .padding(.vertical, stickerOnly ? 0 : 9)
+                    .padding(.horizontal, stickerOnly ? 0 : 12)
+                    .background(stickerOnly ? Color.clear : (message.outgoing ? palette.outgoing : palette.incoming),
+                                in: RoundedRectangle(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(
+                        stickerOnly ? Color.clear : palette.rule, lineWidth: 1
+                    ))
+                    .opacity(message.delivery == nil ? 1 : 0.55)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: message.delivery)
+                    if !message.outgoing { messageActions(message) }
+                }
+                .contentShape(Rectangle())
+                .overlay {
+                    if message.delivery == nil {
+                        MessageRightClick { contextMenuMessage = message.id }
+                            .accessibilityHidden(true)
                     }
                 }
-                .padding(.vertical, stickerOnly ? 0 : 9)
-                .padding(.horizontal, stickerOnly ? 0 : 12)
-                .background(stickerOnly ? Color.clear : (message.outgoing ? palette.outgoing : palette.incoming),
-                            in: RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(
-                    stickerOnly ? Color.clear : palette.rule, lineWidth: 1
-                ))
-                if message.seen || !readers.isEmpty {
+                .popover(isPresented: contextMenuBinding(for: message.id),
+                         arrowEdge: message.outgoing ? .leading : .trailing) { messageContextMenu(message) }
+                .accessibilityAction(named: Text("메시지 메뉴 열기")) {
+                    if message.delivery == nil { contextMenuMessage = message.id }
+                }
+                .onHover { inside in
+                    if inside { hoveredMessage = message.id }
+                    else if hoveredMessage == message.id { hoveredMessage = nil }
+                }
+                .focusable(message.delivery == nil, interactions: .activate)
+                .focused($focusedMessage, equals: message.id)
+                if !message.reactions.isEmpty {
+                    reactionBadges(message)
+                }
+                if message.delivery == .unconfirmed {
+                    Text("전송 확인 안 됨").font(.caption).foregroundStyle(palette.muted)
+                } else if message.seen || !readers.isEmpty {
                     Label(readers.isEmpty ? "읽음" : "읽음 · " + readers.joined(separator: ", "), systemImage: "checkmark")
                         .font(.caption).foregroundStyle(palette.muted)
                 }
             }
-            .frame(maxWidth: 345, alignment: message.outgoing ? .trailing : .leading)
+            .frame(maxWidth: 401, alignment: message.outgoing ? .trailing : .leading)
             if message.outgoing { avatar(sender, url: message.avatarURL, size: 30) }
             if !message.outgoing { Spacer(minLength: 18) }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private func replyExcerpt(_ quote: Message.Quote) -> some View {
+        HStack(spacing: 8) {
+            RoundedRectangle(cornerRadius: 1.5)
+                .fill(palette.accent)
+                .frame(width: 3, height: 27)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(quote.author).font(.caption.weight(.semibold)).foregroundStyle(palette.selectedText)
+                Text(quote.excerpt).font(.caption).foregroundStyle(palette.muted)
+            }
+            .lineLimit(1)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func messageActions(_ message: Message) -> some View {
+        let visible = message.delivery == nil && (hoveredMessage == message.id || focusedMessage == message.id
+            || reactionPickerMessage == message.id || model.reactingMessageID == message.id)
+        let isOpen = Binding(get: { reactionPickerMessage == message.id }, set: { open in
+            if open { reactionPickerMessage = message.id }
+            else if reactionPickerMessage == message.id { reactionPickerMessage = nil }
+        })
+        return HStack(spacing: 2) {
+            Button {
+                reactionPickerMessage = message.id
+            } label: {
+                Group {
+                    if model.reactingMessageID == message.id { ProgressView().controlSize(.mini) }
+                    else { Image(systemName: "face.smiling").font(.system(size: 13, weight: .medium)) }
+                }
+                .frame(width: 24, height: 26)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("반응 추가")
+            .accessibilityLabel("반응 추가")
+            .popover(isPresented: isOpen, arrowEdge: message.outgoing ? .leading : .trailing) {
+                ReactionPicker(palette: palette) { emoji in
+                    Task {
+                        await model.react(emoji, to: message)
+                        if reactionPickerMessage == message.id { reactionPickerMessage = nil }
+                    }
+                }
+            }
+            Button {
+                selectReply(message)
+            } label: {
+                Image(systemName: "arrowshape.turn.up.left")
+                    .font(.system(size: 12, weight: .semibold))
+                    .frame(width: 24, height: 26)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("답장")
+            .accessibilityLabel("답장")
+        }
+        .foregroundStyle(palette.muted)
+        .background(palette.chrome, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(palette.rule))
+        .opacity(visible ? 1 : 0)
+        .allowsHitTesting(visible)
+        .accessibilityHidden(!visible)
+        .disabled(!model.canSend)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.13), value: visible)
+        .fixedSize()
+    }
+
+    private func selectReply(_ message: Message) {
+        guard let thread = model.selectedThread else { return }
+        let author = message.author ?? (message.outgoing ? "나" : "참여자")
+        let excerpt = message.body.isEmpty ? message.attachments.first?.kind.name ?? "메시지" : message.body
+        replyDrafts[thread] = ReplyDraft(id: message.id, quote: .init(author: author, excerpt: excerpt))
+        composerFocused = true
+    }
+
+    private func contextMenuBinding(for id: String) -> Binding<Bool> {
+        Binding(get: { contextMenuMessage == id }, set: { open in
+            if open { contextMenuMessage = id }
+            else if contextMenuMessage == id { contextMenuMessage = nil }
+        })
+    }
+
+    private func messageContextMenu(_ message: Message) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            MessageContextControl("반응 추가", icon: "face.smiling", palette: palette) {
+                contextMenuMessage = nil
+                reactionPickerMessage = message.id
+            }
+            .disabled(!model.canSend)
+            MessageContextControl("답장", icon: "arrowshape.turn.up.left", palette: palette) {
+                contextMenuMessage = nil
+                selectReply(message)
+            }
+            .disabled(!model.canSend)
+            if !message.body.isEmpty {
+                MessageContextControl("텍스트 복사", icon: "doc.on.doc", palette: palette) {
+                    contextMenuMessage = nil
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(message.body, forType: .string)
+                }
+            }
+            ForEach(message.attachments) { attachment in
+                MessageContextControl(attachment.title ?? "\(attachment.kind.name) 열기", icon: attachment.kind.symbol,
+                                      palette: palette) {
+                    contextMenuMessage = nil
+                    Task {
+                        if let ready = await model.resolveAttachment(attachment, message: message) {
+                            show(ready)
+                        }
+                    }
+                }
+            }
+            Rectangle().fill(palette.rule).frame(height: 1)
+                .padding(.vertical, 3)
+                .accessibilityHidden(true)
+            MessageContextControl("Instagram 옵션…", icon: "ellipsis", palette: palette) {
+                guard let thread = model.selectedThread else { return }
+                contextMenuMessage = nil
+                messageOptionsRequest = OptionsRequest(message: message, thread: thread)
+            }
+            .disabled(!model.canSend)
+        }
+        .padding(6)
+        .frame(width: 184)
+        .background(palette.chrome)
+    }
+
+    private func reactionBadges(_ message: Message) -> some View {
+        HStack(spacing: 5) {
+            ForEach(message.reactions) { reaction in
+                Button {
+                    Task { await model.react(reaction.emoji, to: message) }
+                } label: {
+                    HStack(spacing: 3) {
+                        Text(reaction.emoji)
+                        if let count = reaction.count, count > 1 {
+                            Text(count.formatted()).monospacedDigit()
+                        }
+                    }
+                    .font(.caption)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(reaction.own ? palette.selected : palette.field, in: Capsule())
+                    .overlay(Capsule().strokeBorder(reaction.own ? palette.selectionEdge : palette.rule))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(reaction.own ? "\(reaction.emoji) 반응 취소" : "\(reaction.emoji) 반응 추가")
+            }
+        }
+        .disabled(!model.canSend)
     }
 
     private func show(_ attachment: MessageAttachment) {
@@ -548,15 +835,211 @@ struct InboxView: View {
     }
 
     private func submit(_ id: String) {
+        let reply = replyDrafts[id]
+        if reply == nil, let file = mediaDrafts[id] {
+            guard model.canSend else { return }
+            Task {
+                let accessed = file.startAccessingSecurityScopedResource()
+                defer { if accessed { file.stopAccessingSecurityScopedResource() } }
+                if await model.sendMedia(file, kind: mediaKind(file), thread: id), mediaDrafts[id] == file {
+                    mediaDrafts[id] = nil
+                }
+            }
+            return
+        }
         let text = drafts[id, default: ""]
         guard model.canSend, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         Task {
-            let submitted = await model.send(text, thread: id)
+            let submitted = await model.send(text, thread: id, replyingTo: reply?.id, quote: reply?.quote)
             if submitted && drafts[id] == text { drafts[id] = nil }
+            if submitted && replyDrafts[id]?.id == reply?.id { replyDrafts[id] = nil }
+        }
+    }
+
+    private func mediaKind(_ file: URL) -> MessageAttachment.Kind {
+        let type = (try? file.resourceValues(forKeys: [.contentTypeKey]))?.contentType
+            ?? UTType(filenameExtension: file.pathExtension)
+        return type?.conforms(to: .movie) == true ? .video : .image
+    }
+
+    private struct ReplyDraft {
+        let id: String
+        let quote: Message.Quote
+    }
+
+    private struct OptionsRequest: Identifiable {
+        let message: Message
+        let thread: String
+        var id: String { message.id }
+    }
+}
+
+private struct MessageContextControl: View {
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var hovered = false
+    let title: String
+    let icon: String
+    let palette: InboxPalette
+    let action: () -> Void
+
+    init(_ title: String, icon: String, palette: InboxPalette, action: @escaping () -> Void) {
+        self.title = title
+        self.icon = icon
+        self.palette = palette
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                    .foregroundStyle(palette.muted)
+                    .frame(width: 16)
+                Text(title).lineLimit(1).foregroundStyle(palette.text)
+                Spacer(minLength: 0)
+            }
+            .font(.system(size: 12, weight: .medium))
+            .padding(.horizontal, 8)
+            .frame(height: 29)
+            .background(hovered && isEnabled ? palette.hover : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+            .opacity(isEnabled ? 1 : 0.45)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+    }
+}
+
+private struct ReactionPicker: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let palette: InboxPalette
+    let choose: (String) -> Void
+    @State private var expanded = false
+    @State private var hoveredEmoji: String?
+
+    private static let extra = [
+        "🥰", "😍", "🤩", "😘", "🤣", "😊", "🙃",
+        "😉", "🤭", "🤔", "😎", "🤯", "😱", "🥹",
+        "😭", "😅", "😬", "🤨", "😴", "🙄", "😤",
+        "🔥", "✨", "🎉", "💯", "💖", "💙", "💚",
+        "👀", "👏", "🙌", "🙏", "👋", "✌️", "🫶",
+        "🤝", "💪", "👌", "✋", "👎", "✅", "😂"
+    ].filter { !MessageReaction.choices.contains($0) }
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 2) {
+                ForEach(MessageReaction.choices, id: \.self) { emojiButton($0) }
+                Button {
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) { expanded.toggle() }
+                } label: {
+                    Image(systemName: expanded ? "minus" : "plus")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(palette.accent)
+                        .frame(width: 27, height: 30)
+                        .background(palette.selected, in: RoundedRectangle(cornerRadius: 7))
+                }
+                .buttonStyle(.plain)
+                .help(expanded ? "이모지 접기" : "이모지 더 보기")
+                .accessibilityLabel(expanded ? "이모지 접기" : "이모지 더 보기")
+            }
+            if expanded {
+                Rectangle().fill(palette.rule).frame(height: 1)
+                    .accessibilityHidden(true)
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(27), spacing: 2), count: 7), spacing: 3) {
+                    ForEach(Self.extra, id: \.self) { emojiButton($0) }
+                }
+                .transition(.opacity)
+            }
+        }
+        .padding(8)
+        .background(palette.chrome)
+    }
+
+    private func emojiButton(_ emoji: String) -> some View {
+        Button { choose(emoji) } label: {
+            Text(emoji)
+                .font(.system(size: 19))
+                .frame(width: 27, height: 30)
+                .background(hoveredEmoji == emoji ? palette.hover : Color.clear, in: RoundedRectangle(cornerRadius: 7))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(emoji) 반응")
+        .onHover { inside in
+            if inside { hoveredEmoji = emoji }
+            else if hoveredEmoji == emoji { hoveredEmoji = nil }
         }
     }
 }
 
+private struct StickerPicker: View {
+    @ObservedObject var model: InboxModel
+    let thread: String
+    let palette: InboxPalette
+    let dismiss: () -> Void
+    @State private var query = ""
+    @State private var options: [StickerOption] = []
+    @State private var loading = true
+    @State private var error: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            TextField("스티커 검색", text: $query)
+                .textFieldStyle(.roundedBorder)
+            if loading {
+                ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 120)
+            } else if let error {
+                Text(error).font(.caption).foregroundStyle(palette.muted)
+            } else if options.isEmpty {
+                Text(query.isEmpty ? "검색어를 입력해 스티커를 찾아보세요." : "검색 결과가 없습니다.")
+                    .font(.caption).foregroundStyle(palette.muted)
+            } else {
+                ScrollView {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
+                        ForEach(options) { option in
+                            Button {
+                                Task { if await model.sendSticker(option, thread: thread) { dismiss() } }
+                            } label: {
+                                AsyncImage(url: option.thumbnailURL) { image in
+                                    image.resizable().scaledToFit()
+                                } placeholder: {
+                                    RoundedRectangle(cornerRadius: 6).fill(palette.field)
+                                }
+                                .frame(height: 72)
+                                .frame(maxWidth: .infinity)
+                                .background(palette.field, in: RoundedRectangle(cornerRadius: 6))
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(!model.canSend)
+                            .help(option.title)
+                            .accessibilityLabel(option.title + " 보내기")
+                        }
+                    }
+                }
+                .frame(maxHeight: 235)
+            }
+        }
+        .padding(12)
+        .frame(width: 285)
+        .onDisappear { Task { await model.closeStickers(thread: thread) } }
+        .task(id: query) {
+            loading = true
+            error = nil
+            do {
+                try await Task.sleep(for: .milliseconds(250))
+                let results = try await model.stickers(matching: query, thread: thread)
+                try Task.checkCancellation()
+                options = results
+                loading = false
+            } catch {
+                guard !Task.isCancelled else { return }
+                self.error = error.localizedDescription
+                loading = false
+            }
+        }
+    }
+}
 
 private struct InboxPalette {
     let dark: Bool
@@ -796,16 +1279,15 @@ private struct AttachmentPlayerView: NSViewRepresentable {
 
 @MainActor
 private final class TranscriptViewport {
-    weak var marker: TranscriptMarker.View?
     private weak var scrollView: NSScrollView?
-    private var pending: Position?
+    private let markers = NSHashTable<TranscriptMarker.View>.weakObjects()
+    private var prepend: Prepend?
     private var followArrival: (id: String, allowed: Bool)?
+    private var historyRequest: (oldest: String, time: ContinuousClock.Instant)?
 
-    private struct Position {
-        let id: String
-        let windowY: CGFloat
+    private struct Prepend {
+        let anchor: (id: String, y: CGFloat)?
         let documentHeight: CGFloat
-        let originY: CGFloat
     }
 
     var isNearLatest: Bool {
@@ -815,14 +1297,31 @@ private final class TranscriptViewport {
         return distance < 78
     }
 
-    var isNearOldest: Bool {
-        guard let scroll = scrollView, let document = scroll.documentView else { return true }
+    func shouldLoadHistory(oldest: String, isScrolling: Bool) -> Bool {
+        guard prepend == nil, let scroll = scrollView, let document = scroll.documentView else { return false }
         let visible = scroll.documentVisibleRect
         let distance = document.isFlipped ? visible.minY - document.bounds.minY : document.bounds.maxY - visible.maxY
-        return distance < 74
+        // Moving well beyond the prefetch zone arms a fresh approach.
+        if distance > 420 { historyRequest = nil }
+        guard distance < 310 else { return false }
+        let now = ContinuousClock.now
+        if let historyRequest, historyRequest.oldest == oldest {
+            // After a page with no progress, retry only when scrolling close to the top.
+            guard isScrolling, distance < 80, now - historyRequest.time > .seconds(2) else { return false }
+        }
+        historyRequest = (oldest, now)
+        return true
     }
 
     func attach(_ scroll: NSScrollView) { scrollView = scroll }
+
+    func register(_ marker: TranscriptMarker.View) { markers.add(marker) }
+
+    func resetHistory() {
+        prepend = nil
+        historyRequest = nil
+        followArrival = nil
+    }
 
     func planMessageArrival(_ id: String) { followArrival = (id, isNearLatest) }
 
@@ -856,59 +1355,72 @@ private final class TranscriptViewport {
         return true
     }
 
-    func capture(_ id: String) {
-        guard pending?.id != id, let marker, marker.messageID == id,
-              let scroll = marker.enclosingScrollView, let document = scroll.documentView else { return }
-        scrollView = scroll
-        pending = Position(id: id, windowY: marker.convert(.zero, to: nil).y,
-                           documentHeight: document.frame.height, originY: scroll.contentView.bounds.origin.y)
+    func capturePrepend() {
+        guard let scroll = scrollView, let document = scroll.documentView else { return }
+        let visible = scroll.documentVisibleRect
+        let top = document.isFlipped ? visible.minY : visible.maxY
+        var landmark: (id: String, y: CGFloat, distance: CGFloat)?
+        for marker in markers.allObjects where marker.enclosingScrollView === scroll {
+            let row = marker.convert(marker.bounds, to: document)
+            guard let id = marker.messageID, !row.isEmpty, row.intersects(visible) else { continue }
+            let y = document.isFlipped ? row.minY : row.maxY
+            let distance = abs(y - top)
+            if distance < landmark?.distance ?? .infinity { landmark = (id, y, distance) }
+        }
+        prepend = Prepend(anchor: landmark.map { ($0.id, $0.y) }, documentHeight: document.bounds.height)
     }
 
-    func restore(_ id: String) async {
-        guard let position = pending, position.id == id else { return }
-        for _ in 0..<8 {
-            try? await Task.sleep(for: .milliseconds(16))
-            guard pending?.id == id else { return }
-            guard let marker, marker.messageID == id, let scroll = scrollView,
-                  marker.enclosingScrollView === scroll, let document = scroll.documentView else { continue }
-            scroll.layoutSubtreeIfNeeded()
-            let clip = scroll.contentView
-            let oldY = clip.convert(NSPoint(x: 0, y: position.windowY), from: nil).y
-            let newY = marker.convert(.zero, to: clip).y
-            let delta = newY - oldY
-            guard abs(delta) > 0.5 || document.frame.height > position.documentHeight else { continue }
-            var origin = clip.bounds.origin
-            origin.y += delta
-            clip.scroll(to: origin)
-            scroll.reflectScrolledClipView(clip)
-            pending = nil
+    func restorePrepend() {
+        // Run after the SwiftUI layout pass, without animating the clip view's position.
+        DispatchQueue.main.async { [weak self] in self?.restorePrepend(attempt: 0) }
+    }
+
+    private func restorePrepend(attempt: Int) {
+        guard let prepend, let scroll = scrollView, let document = scroll.documentView else { return }
+        scroll.layoutSubtreeIfNeeded()
+
+        let growth = document.bounds.height - prepend.documentHeight
+        let exactDisplacement = prepend.anchor.flatMap { anchor -> CGFloat? in
+            guard let marker = markers.allObjects.first(where: {
+                $0.messageID == anchor.id && $0.enclosingScrollView === scroll
+            }) else { return nil }
+            let row = marker.convert(marker.bounds, to: document)
+            guard !row.isEmpty else { return nil }
+            return (document.isFlipped ? row.minY : row.maxY) - anchor.y
+        }
+        guard abs(growth) > 0.5 || abs(exactDisplacement ?? 0) > 0.5 || attempt >= 3 else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(8)) { [weak self] in
+                self?.restorePrepend(attempt: attempt + 1)
+            }
             return
         }
-        if let scroll = scrollView, let document = scroll.documentView {
-            let growth = document.frame.height - position.documentHeight
-            let clip = scroll.contentView
-            if growth > 0.5 {
-                var origin = clip.bounds.origin
-                origin.y = position.originY + (clip.isFlipped ? growth : 0)
-                clip.scroll(to: origin)
-                scroll.reflectScrolledClipView(clip)
-            }
-        }
-        pending = nil
-    }
 
-    func clear() { pending = nil }
+        self.prepend = nil
+        let displacement = exactDisplacement ?? (document.isFlipped ? max(0, growth) : 0)
+        guard abs(displacement) > 0.5 else { return }
+        let clip = scroll.contentView
+        let old = clip.convert(NSPoint(x: 0, y: 0), from: document)
+        let moved = clip.convert(NSPoint(x: 0, y: displacement), from: document)
+        var origin = clip.bounds.origin
+        // Rebase the live origin so movement from wheel and momentum events is preserved.
+        origin.y += moved.y - old.y
+        clip.scroll(to: origin)
+        scroll.reflectScrolledClipView(clip)
+    }
 }
 
 private struct TranscriptMarker: NSViewRepresentable {
     let viewport: TranscriptViewport
-    let id: String
+    let messageID: String
 
-    func makeNSView(context: Context) -> View { View() }
+    func makeNSView(context: Context) -> View {
+        let view = View()
+        viewport.register(view)
+        return view
+    }
 
     func updateNSView(_ view: View, context: Context) {
-        view.messageID = id
-        viewport.marker = view
+        view.messageID = messageID
     }
 
     final class View: NSView {
@@ -1070,20 +1582,9 @@ private struct WindowDragRegion: NSViewRepresentable {
     }
 }
 
-private extension View {
-    @ViewBuilder func initialTranscriptAnchor() -> some View {
-        if #available(macOS 15, *) {
-            defaultScrollAnchor(.bottom, for: .initialOffset)
-                .defaultScrollAnchor(.bottom, for: .alignment)
-        } else {
-            self
-        }
-    }
-}
-
 private struct TranscriptScrollLink: NSViewRepresentable {
     let viewport: TranscriptViewport
-    let onScroll: @MainActor () -> Void
+    let onScroll: @MainActor (Bool) -> Void
 
     func makeNSView(context: Context) -> View { View() }
 
@@ -1095,9 +1596,10 @@ private struct TranscriptScrollLink: NSViewRepresentable {
 
     final class View: NSView {
         weak var viewport: TranscriptViewport?
-        var onScroll: (@MainActor () -> Void)?
+        var onScroll: (@MainActor (Bool) -> Void)?
         private weak var clipView: NSClipView?
         private var observer: NSObjectProtocol?
+        private var liveScrollObserver: NSObjectProtocol?
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
@@ -1107,6 +1609,7 @@ private struct TranscriptScrollLink: NSViewRepresentable {
         func connect() {
             guard let scroll = enclosingScrollView, clipView !== scroll.contentView else { return }
             if let observer { NotificationCenter.default.removeObserver(observer) }
+            if let liveScrollObserver { NotificationCenter.default.removeObserver(liveScrollObserver) }
             viewport?.attach(scroll)
             let clip = scroll.contentView
             clipView = clip
@@ -1114,7 +1617,12 @@ private struct TranscriptScrollLink: NSViewRepresentable {
             observer = NotificationCenter.default.addObserver(
                 forName: NSView.boundsDidChangeNotification, object: clip, queue: .main
             ) { [weak self] _ in
-                DispatchQueue.main.async { self?.onScroll?() }
+                DispatchQueue.main.async { self?.onScroll?(false) }
+            }
+            liveScrollObserver = NotificationCenter.default.addObserver(
+                forName: NSScrollView.didLiveScrollNotification, object: scroll, queue: .main
+            ) { [weak self] _ in
+                DispatchQueue.main.async { self?.onScroll?(true) }
             }
         }
 
@@ -1122,6 +1630,7 @@ private struct TranscriptScrollLink: NSViewRepresentable {
 
         deinit {
             if let observer { NotificationCenter.default.removeObserver(observer) }
+            if let liveScrollObserver { NotificationCenter.default.removeObserver(liveScrollObserver) }
         }
     }
 }

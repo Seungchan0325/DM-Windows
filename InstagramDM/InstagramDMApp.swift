@@ -71,7 +71,7 @@ struct WindowObserver: NSViewRepresentable {
             guard let window else { return }
             window.identifier = NSUserInterfaceItemIdentifier("InstagramDM.Inbox")
             let notifications: [(Notification.Name, Any?)] = [
-                (NSWindow.didBecomeKeyNotification, window), (NSWindow.didResignKeyNotification, window),
+                (NSWindow.didBecomeKeyNotification, nil), (NSWindow.didResignKeyNotification, nil),
                 (NSApplication.didBecomeActiveNotification, NSApp), (NSApplication.didResignActiveNotification, NSApp)
             ]
             for (name, source) in notifications {

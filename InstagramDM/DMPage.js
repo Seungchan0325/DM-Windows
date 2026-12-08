@@ -139,6 +139,17 @@
 
     const messageNodes = '[data-message-id], [data-item-id], [role="article"], [role="row"]';
     const messageList = () => document.querySelector('[data-pagelet="IGDMessagesList"]');
+    const messageIdentityKey = '__instagramDMMessageIdentity';
+    const messageItemID = (node) => node?.getAttribute('data-item-id') || node?.getAttribute('data-message-id');
+    const messageLocator = (row, key, itemID) => {
+        if (itemID) return itemID;
+        const state = window[messageIdentityKey] ??= { rows: new WeakMap(), next: 0 };
+        const previous = state.rows.get(row);
+        if (previous?.key === key) return previous.id;
+        const id = 'dom:' + (++state.next);
+        state.rows.set(row, { key, id });
+        return id;
+    };
 
     const historyArea = (list = messageList()) => {
         if (!list) return null;
@@ -154,11 +165,11 @@
         return {offset, extent};
     };
 
-    const scrollHistory = (position = null) => {
+    const scrollHistory = (position = null, step = 0.55) => {
         const area = historyArea();
         if (!area) return false;
         const before = historyPosition(area);
-        const next = position ?? (before.offset + Math.max(48, area.clientHeight * 0.85));
+        const next = position ?? (before.offset + Math.sign(step) * Math.max(12, area.clientHeight * Math.abs(step)));
         const offset = Math.min(Math.max(next, 0), before.extent);
         const reverse = getComputedStyle(area).flexDirection === 'column-reverse';
         area.scrollTo({top: reverse ? -offset : before.extent - offset, behavior: 'instant'});
@@ -272,12 +283,73 @@
         return attachments;
     };
 
+    const reactionBar = '[data-message-reactions], [data-reactions], [data-reaction-emoji]';
+    const reactionLabel = /(?:react(?:ion|ed|s)?\b|반응)/i;
+    const reactionAction = /^(?:react(?: to (?:this |the )?message)?|add (?:a )?reaction|emoji reaction|(?:이모지로 )?반응(?: 추가|하기| 남기기)?|공감(?:하기)?)$/i;
+    const replyAction = /^(?:reply(?: to (?:this |the )?message)?|답장(?:하기| 보내기)?)$/i;
+    const quoteMarkup = '[data-replied-to], [data-reply-quote]';
+    const sendingLabel = '[aria-label="Sending" i], [aria-label="전송 중"]';
+    const sendingStatus = '[data-send-state="sending"], ' + sendingLabel;
+    const emojiPattern = /(?:\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3|\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)*)/gu;
+    const emojiKey = (emoji) => emoji.replaceAll('\uFE0F', '');
+    const emojiIn = (node) => {
+        const value = node.getAttribute('data-reaction-emoji') || node.getAttribute('data-emoji')
+            || [label(node), node.title, text(node), ...all('img[alt], svg[aria-label]', node)
+                .map(item => item.getAttribute('alt') || label(item))].filter(Boolean).join(' ');
+        return [...new Set(Array.from(value.matchAll(emojiPattern), match => emojiKey(match[0])))];
+    };
+    const controls = 'button, [role="button"], [role="menuitem"], [role="option"]';
+    const actionControls = controls + ', [tabindex="0"]';
+    const pickerControls = actionControls + ', [role="menuitemradio"], [role="menuitemcheckbox"], [role="gridcell"], [data-emoji]';
+    const controlLabel = (node) => label(node) || node.title || text(node.querySelector('svg title')) || label(node.querySelector('svg, img')) || text(node);
+    const actionVisible = (node) => visible(node) && node.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    const isReactionSummary = (node) => node.matches(reactionBar)
+        || (reactionLabel.test(controlLabel(node)) && emojiIn(node).length > 0);
+
+    const messageReactions = (row, content) => {
+        const parent = row.parentElement;
+        const scope = parent && all(messageNodes, parent).filter(node => !node.closest('[aria-hidden="true"]')
+            && !row.contains(node)).length === 0 ? parent : row;
+        const summaries = all(controls + ', ' + reactionBar, scope).filter(node =>
+            isReactionSummary(node) || (!content.contains(node) && emojiIn(node).length > 0
+                && /^[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\p{Number}\p{Mark}\u200D\s]*$/u.test(text(node))));
+        const found = new Map();
+        for (const node of summaries) {
+            if (summaries.some(child => child !== node && node.contains(child))) continue;
+            const emojis = emojiIn(node);
+            const count = Number(node.getAttribute('data-count') || /(?:^\D*(\d+)\s*(?:reactions?|반응|명)|(?:reactions?|반응)\s*(\d+)|(\d+)\s*$)/i
+                .exec(controlLabel(node))?.slice(1).find(Boolean) || 0);
+            const own = node.getAttribute('data-own') === 'true' || node.getAttribute('aria-pressed') === 'true'
+                || /(?:remove (?:your )?reaction|내 반응|반응 (?:취소|삭제))/i.test(controlLabel(node));
+            for (const emoji of emojis) {
+                const display = emoji === '❤' ? '❤️' : emoji;
+                const previous = found.get(display);
+                found.set(display, {
+                    emoji: display, count: emojis.length === 1 && count > 0 ? count : previous?.count ?? null,
+                    own: own && emojis.length === 1 || previous?.own === true
+                });
+            }
+        }
+        return [...found.values()];
+    };
+
     const messageText = (content) => {
         const clone = content.cloneNode(true);
-        all('[data-igd-message-actions-hidden], time, script, style', clone).forEach(node => node.remove());
+        all('[data-igd-message-actions-hidden], time, script, style, ' + reactionBar + ', ' + quoteMarkup + ', ' + sendingLabel, clone)
+            .forEach(node => node.remove());
+        all(controls, clone).filter(node => isReactionSummary(node) || reactionAction.test(controlLabel(node))
+            || replyAction.test(controlLabel(node))).forEach(node => node.remove());
         all(receiptLabels, clone).filter(node => readReceipt(node).seen).forEach(node => node.remove());
         all('br', clone).forEach(node => node.replaceWith(document.createTextNode('\n')));
         return text(clone);
+    };
+
+    const messageQuote = (row) => {
+        const container = row.querySelector(quoteMarkup);
+        if (!container) return null;
+        const excerpt = text(container.querySelector('[data-quote-text], [data-reply-text]')) || text(container);
+        const author = container.getAttribute('data-quote-author') || text(container.querySelector('[data-quote-author]'));
+        return excerpt && author ? { author, excerpt } : null;
     };
 
     const parseMessages = (list, hasDedicatedList, people, historyOffset = 0, includeControls = false) => {
@@ -291,17 +363,16 @@
                 if (candidates.has(parent)) return false;
             }
             return true;
-        });
+        }).map(row => ({ row, rect: row.getBoundingClientRect() }))
+            .sort((a, b) => a.rect.top - b.rect.top);
         // Instagram virtualizes the transcript. If a variant retains a long transcript, keep
         // a bounded window centered near the browser's current scroll position.
         const area = historyArea(list);
         const viewport = area?.getBoundingClientRect();
-        const firstVisible = historyOffset > 0 && viewport ? outerRows.findIndex(row => {
-            const rect = row.getBoundingClientRect();
-            return rect.height > 0 && rect.bottom >= viewport.top && rect.top <= viewport.bottom;
-        }) : -1;
+        const firstVisible = historyOffset > 0 && viewport ? outerRows.findIndex(({ rect }) =>
+            rect.height > 0 && rect.bottom >= viewport.top && rect.top <= viewport.bottom) : -1;
         const start = firstVisible >= 0 ? Math.max(0, firstVisible - 40) : Math.max(0, outerRows.length - 150);
-        const result = outerRows.slice(start, start + 150).flatMap((row, index) => {
+        const result = outerRows.slice(start, start + 150).flatMap(({ row }) => {
             const labelIDs = (row.getAttribute('aria-labelledby') || '').trim().split(/\s+/).filter(Boolean);
             const labelledContent = labelIDs.map(id => document.getElementById(id)).find(node => node && row.contains(node));
             const content = row.querySelector('[data-message-text]') || labelledContent
@@ -310,14 +381,18 @@
             const attachments = attachmentsIn(content);
             if (!body && !attachments.length) return [];
             const receipts = all(receiptLabels, row).map(readReceipt);
-            const itemID = row.getAttribute('data-item-id') || row.getAttribute('data-message-id');
+            const nestedIDs = new Set(all('[data-item-id], [data-message-id]', row).map(messageItemID));
+            const itemID = messageItemID(row) || (nestedIDs.size === 1 && [...nestedIDs][0]) || null;
             const explicitDirection = row.getAttribute('data-outgoing');
             const alignedRight = row.matches('[role="article"]')
                 && getComputedStyle(row.parentElement).flexDirection === 'row-reverse';
             const outgoing = explicitDirection === null ? alignedRight : explicitDirection === 'true';
             const person = outgoing ? people.own : groupParticipant(row) || people.peer;
+            const key = JSON.stringify([labelledContent?.id, body, outgoing,
+                attachments.map(attachment => [attachment.kind,
+                    assetPath(attachment.thumbnailURL || attachment.sourceURL)])]);
             return [{
-                id: itemID || row.id || labelledContent?.id || 'row-' + (start + index),
+                id: messageLocator(row, key, itemID),
                 itemID, body,
                 attachments: includeControls ? attachments : attachments.map(({control, ...attachment}) => ({
                     ...attachment, requiresResolution: !!control && !attachment.sourceURL
@@ -326,30 +401,469 @@
                 seen: receipts.some(receipt => receipt.seen),
                 author: row.getAttribute('data-sender') || person?.name || null,
                 avatarURL: mediaURL(row.getAttribute('data-sender-avatar')) || person?.avatarURL || null,
-                outgoing, historyOffset
+                outgoing, historyOffset, parsedReactions: messageReactions(row, content), quote: messageQuote(row),
+                delivery: outgoing && (row.matches(sendingStatus) || all(sendingStatus, row).some(visible)) ? 'sending' : null,
+                ...(includeControls ? { row, content } : {})
             }];
         });
 
-        if (hasDedicatedList && result.length) {
-            // Instagram renders the latest read marker at the end of the list, outside the articles.
-            const footer = list.querySelector(':scope > div > div')?.lastElementChild;
-            if (footer && !footer.querySelector(messageNodes)) {
-                const read = all(receiptLabels, footer).map(readReceipt);
-                const lastOutgoing = result.findLast(message => message.outgoing);
-                if (lastOutgoing && (genericReceipt.test(text(footer)) || read.some(item => item.seen))) {
-                    lastOutgoing.seen = true;
-                    lastOutgoing.readers = [...new Set([...lastOutgoing.readers, ...read.flatMap(item => item.readers)])];
-                }
+        if (hasDedicatedList && historyOffset <= 1 && result.length) {
+            const lastRow = outerRows.at(-1);
+            const footerNodes = [...(list.querySelector(':scope > div > div')?.children || [])].filter(node =>
+                !node.matches(messageNodes) && !node.querySelector(messageNodes)
+                && node.getBoundingClientRect().top >= lastRow.rect.bottom - 1);
+            const read = footerNodes.flatMap(node => [readReceipt(node), ...all(receiptLabels, node).map(readReceipt)]);
+            const lastOutgoing = result.findLast(message => message.outgoing);
+            if (lastOutgoing && (footerNodes.some(node => genericReceipt.test(text(node))) || read.some(item => item.seen))) {
+                lastOutgoing.seen = true;
+                lastOutgoing.readers = [...new Set([...lastOutgoing.readers, ...read.flatMap(item => item.readers)])];
             }
         }
         return result;
     };
 
-    const activateAttachment = (messageID, attachmentID) => {
+    const assetPath = (url) => url ? new URL(url).pathname : null;
+
+    const findMessage = (reference) => {
+        const list = messageList();
+        if (!list || !threadID(location.pathname)) return null;
+        const messages = parseMessages(list, true, {}, historyPosition(historyArea(list)).offset, true);
+        const exact = messages.find(message => message.id === reference.id
+            || (reference.itemID && message.itemID === reference.itemID));
+        if (exact) return exact;
+        const candidates = messages.filter((message, index) =>
+            message.body === reference.body && message.outgoing === reference.outgoing
+            && JSON.stringify(message.attachments.map(item => assetPath(item.thumbnailURL || item.sourceURL)))
+                === JSON.stringify(reference.assets)
+            && ((reference.previous && messages[index - 1]?.id === reference.previous)
+                || (reference.next && messages[index + 1]?.id === reference.next)));
+        return candidates.length === 1 ? candidates[0] : null;
+    };
+
+    const pointerPoint = (node, viewport = { top: 0, right: innerWidth, bottom: innerHeight, left: 0 }) => {
+        const target = node.getBoundingClientRect();
+        const left = Math.max(0, viewport.left, target.left);
+        const right = Math.min(innerWidth, viewport.right, target.right);
+        const top = Math.max(0, viewport.top, target.top);
+        const bottom = Math.min(innerHeight, viewport.bottom, target.bottom);
+        if (right <= left || bottom <= top) return null;
+        const x = (left + right) / 2;
+        const y = (top + bottom) / 2;
+        return node.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+    };
+
+    const revealMessage = (reference) => {
+        const message = findMessage(reference);
+        if (!message) return null;
+        message.row.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+        const viewport = historyArea()?.getBoundingClientRect();
+        return pointerPoint(message.content, viewport) || pointerPoint(message.row, viewport);
+    };
+
+    const innermostControls = (nodes) => nodes.filter(node =>
+        !nodes.some(child => child !== node && node.contains(child)));
+
+    const messageAction = (reference, pattern) => {
+        const message = findMessage(reference);
+        if (!message) return null;
+        let scope = message.row;
+        for (let depth = 0; scope && depth < 4; depth++, scope = scope.parentElement) {
+            if (all(messageNodes, scope).some(node => node !== message.row && !message.row.contains(node)
+                && !node.contains(message.row))) return null;
+            const matching = innermostControls(all(actionControls, scope)
+                .filter(node => actionVisible(node) && pattern.test(controlLabel(node))));
+            const available = matching.map(node => ({ node, point: pointerPoint(node) })).filter(option => option.point);
+            if (available.length === 1) return { message, ...available[0] };
+            if (available.length > 1) return null;
+        }
+        return null;
+    };
+
+    const openReactions = (reference) => {
+        const action = messageAction(reference, reactionAction);
+        if (!action) return null;
+        window.__instagramDMReactionMenu = {
+            row: action.message.row, itemID: action.message.itemID,
+            existing: new Set(all(pickerControls).filter(actionVisible))
+        };
+        return action.point;
+    };
+
+    const ownsReactionMenu = (message, opened) => message && opened
+        && (opened.row === message.row || (opened.itemID && opened.itemID === message.itemID));
+    const newReactionControl = (node, opened, row) => actionVisible(node) && !opened.existing.has(node)
+        && (!messageList()?.contains(node) || row.parentElement?.contains(node))
+        && !node.closest('[data-message-reactions], [data-reactions]');
+    const reactionNames = {
+        '❤': /heart|love|하트|사랑/i, '😂': /tears of joy|laugh|웃음|기쁨/i,
+        '😮': /wow|surpris|open mouth|놀람|놀란/i, '😢': /sad|crying|슬픔|우는/i,
+        '😡': /angry|rage|화난|분노/i, '👍': /thumbs? up|like|좋아요|엄지/i
+    };
+    const chooseReaction = (reference, emoji) => {
+        const message = findMessage(reference);
+        const opened = window.__instagramDMReactionMenu;
+        if (!ownsReactionMenu(message, opened)) return null;
+        const normalized = emojiKey(emoji);
+        const candidates = innermostControls(all(pickerControls).filter(node => {
+            if (!newReactionControl(node, opened, message.row)) return false;
+            const emojis = emojiIn(node);
+            return emojis.length === 1 ? emojis[0] === normalized
+                : !emojis.length && reactionNames[normalized]?.test(controlLabel(node));
+        })).map(node => pointerPoint(node)).filter(Boolean);
+        if (candidates.length !== 1) return null;
+        window.__instagramDMReactionMenu = null;
+        return candidates[0];
+    };
+
+    const expandReactions = (reference) => {
+        const message = findMessage(reference);
+        const opened = window.__instagramDMReactionMenu;
+        if (!ownsReactionMenu(message, opened)) return null;
+        const buttons = innermostControls(all(actionControls).filter(node => {
+            return newReactionControl(node, opened, message.row)
+                && /^(?:more(?: reactions| emojis)?|(?:add|choose|pick) (?:an? )?emoji|customi[sz]e(?: reactions)?|(?:이모지|이모티콘|반응) 더 보기|더 많은 (?:반응|이모지|이모티콘)|더 보기|추가|plus|\+)$/i
+                    .test(controlLabel(node));
+        })).map(node => pointerPoint(node)).filter(Boolean);
+        if (buttons.length !== 1) return null;
+        opened.existing = new Set(all(pickerControls).filter(actionVisible));
+        return buttons[0];
+    };
+
+    const reactionsFor = (reference) => findMessage(reference)?.parsedReactions ?? null;
+
+    const moreMessageActions = /^(?:(?:more|message)(?: menu| options| actions)?|options|(?:메시지 )?(?:더 보기|더보기|옵션|추가 옵션))$/i;
+    const optionSurfaces = '[role="menu"], [role="dialog"], [role="alertdialog"], dialog, [data-message-options]';
+    const optionControls = actionControls + ', [role="menuitemradio"], [role="menuitemcheckbox"], [role="radio"], '
+        + '[role="checkbox"], input[type="checkbox"], input[type="radio"], label[for]';
+    const optionFields = 'input:not([type]), input[type="text"], input[type="search"], textarea, [contenteditable="true"]';
+    const messageOptionAnchor = /^(?:copy\b|reply\b|react\b|forward\b|edit\b|unsend\b|delete\b|remove\b|report\b|pin\b|unpin\b|save\b|답장|반응|복사|전달|수정|전송 취소|보내기 취소|삭제|신고|고정|저장)/i;
+    const destructiveOption = /^(?:unsend\b|delete\b|remove\b|report\b|(?:메시지 )?(?:전송 취소|보내기 취소|삭제|신고))/i;
+    const editOption = /^(?:edit(?: message)?|(?:메시지 )?수정(?:하기)?)$/i;
+    const saveEditOption = /^(?:save(?: changes)?|done|edit(?: message)?|(?:수정 |변경사항 )?저장|수정(?: 완료)?|완료)$/i;
+    const closeOption = /^(?:cancel(?: edit)?|close|(?:수정 )?취소|닫기)$/i;
+    const explicitOptionLabel = (node) => label(node) || text(document.getElementById(node.getAttribute('aria-labelledby')))
+        || text(node.labels?.[0]);
+    const optionLabel = (node) => (explicitOptionLabel(node) || controlLabel(node)).replace(/\s+/g, ' ').trim();
+    const optionAvailable = (node) => actionVisible(node) && !node.closest('[inert], [aria-disabled="true"]')
+        && !node.disabled && !node.control?.disabled;
+    const initialOptions = () => new Set(all(optionSurfaces + ', ' + optionControls + ', ' + optionFields).filter(actionVisible));
+    const inOptionRegion = (node, state) => {
+        const list = messageList();
+        const row = node.closest(messageNodes);
+        return !node.contains(state.row) && (!list?.contains(node) || state.row.parentElement?.contains(node))
+            && (!row || row === state.row || state.row.contains(row) || row.contains(state.row))
+            && !threadList()?.contains(node) && !node.closest('[data-message-reactions], [data-reactions]');
+    };
+
+    const openMessageOptions = (reference, useContextEvent = false) => {
+        const action = useContextEvent ? null : messageAction(reference, moreMessageActions);
+        const message = action?.message ?? (useContextEvent ? findMessage(reference) : null);
+        const point = action?.point ?? (message && pointerPoint(message.content, historyArea()?.getBoundingClientRect()));
+        if (!message || !point) return null;
+        window.__instagramDMMessageOptions = {
+            path: location.pathname, row: message.row, initial: initialOptions(),
+            linkedMenu: action?.node.getAttribute('aria-controls'), ids: new WeakMap(), selection: new Map(), fields: new Map()
+        };
+        return point;
+    };
+
+    const optionsState = () => {
+        const state = window.__instagramDMMessageOptions;
+        return state?.path === location.pathname ? state : null;
+    };
+
+    const inlineEditor = (state) => {
+        if (!state.editing) return null;
+        const list = messageList();
+        const fields = [composer(), ...all(optionFields, state.row)].filter(node => node && optionAvailable(node));
+        for (const field of fields) {
+            for (let scope = field.parentElement, depth = 0; scope && depth < 5; scope = scope.parentElement, depth++) {
+                if (scope === document.body || scope.contains(list) || scope === list) break;
+                const buttons = all(optionControls, scope).filter(node => actionVisible(node) && !state.initial.has(node));
+                const save = buttons.find(node => saveEditOption.test(optionLabel(node)));
+                const cancel = buttons.find(node => closeOption.test(optionLabel(node)));
+                if (save && cancel) return { scope, field, save, cancel };
+            }
+        }
+        return null;
+    };
+
+    const contextualSurface = (state) => {
+        state.editor = inlineEditor(state);
+        const candidates = all(optionSurfaces).filter(node => actionVisible(node) && inOptionRegion(node, state)
+            && (!state.initial.has(node) || all(optionControls + ', ' + optionFields, node)
+                .some(child => actionVisible(child) && !state.initial.has(child))));
+        const dialogs = candidates.filter(node => node.matches('[role="dialog"], [role="alertdialog"], dialog'));
+        const matching = innermostControls(dialogs.length ? dialogs : candidates);
+        if (matching.length === 1) return matching[0];
+        if (matching.length > 1) return null;
+        if (state.editor) {
+            state.inlineSurface = state.editor.scope;
+            return state.editor.scope;
+        }
+        const linked = state.linkedMenu && document.getElementById(state.linkedMenu);
+        if (linked && actionVisible(linked) && inOptionRegion(linked, state)
+            && all(optionControls, linked).some(node => !state.initial.has(node) && optionAvailable(node))) return linked;
+
+        // Some versions attach a role-less menu as a sibling of the message.
+        if (state.surface && state.surface !== state.inlineSurface && actionVisible(state.surface) && inOptionRegion(state.surface, state)
+            && all(optionControls + ', ' + optionFields, state.surface).some(node => actionVisible(node))) return state.surface;
+        const fresh = innermostControls(all(optionControls).filter(node => !state.initial.has(node)
+            && optionAvailable(node) && inOptionRegion(node, state) && optionLabel(node)));
+        const anchor = fresh.find(node => messageOptionAnchor.test(optionLabel(node)));
+        if (!anchor) return null;
+        for (let scope = anchor.parentElement, depth = 0; scope && depth < 5; scope = scope.parentElement, depth++) {
+            const scoped = fresh.filter(node => scope.contains(node));
+            if (!inOptionRegion(scope, state)) break;
+            if (scoped.length >= 2 && scoped.some(node => node !== anchor && messageOptionAnchor.test(optionLabel(node)))
+                && !all(optionControls, scope).some(node => actionVisible(node) && state.initial.has(node))) return scope;
+        }
+        return null;
+    };
+
+    const optionID = (state, node, label) => {
+        const previous = state.ids.get(node);
+        if (previous?.label === label) return previous.id;
+        const id = crypto.randomUUID();
+        state.ids.set(node, { id, label });
+        return id;
+    };
+
+    const messageOptions = () => {
+        const state = optionsState();
+        const surface = state && contextualSurface(state);
+        if (!surface) return null;
+        state.surface = surface;
+        state.selection.clear();
+        state.fields.clear();
+        const editor = state.editor?.scope === surface ? state.editor : null;
+        const controls = editor ? [editor.save, editor.cancel] : all(optionControls, surface);
+        const options = innermostControls(controls.filter(node => optionAvailable(node)
+            && !node.matches(optionFields) && !optionAvailable(node.control) && optionLabel(node))).map(node => {
+            const label = optionLabel(node);
+            const id = optionID(state, node, label);
+            const selected = node.checked || node.control?.checked
+                || node.getAttribute('aria-checked') === 'true' || node.getAttribute('aria-pressed') === 'true';
+            state.selection.set(id, node);
+            return { id, label: selected ? '✓ ' + label : label, destructive: destructiveOption.test(label) };
+        });
+        const inputs = editor ? [editor.field] : all(optionFields, surface);
+        const fields = inputs.filter(node => optionAvailable(node) && !node.readOnly).map(node => {
+            const label = explicitOptionLabel(node) || node.placeholder || node.getAttribute('aria-placeholder')
+                || (node.type === 'search' ? '검색' : '입력');
+            const id = optionID(state, node, label);
+            state.fields.set(id, node);
+            return { id, label, value: (node.value ?? node.innerText) || '', multiline: node.matches('textarea, [aria-multiline="true"]') };
+        });
+        const heading = label(surface) || text(document.getElementById(surface.getAttribute('aria-labelledby')))
+            || text(surface.querySelector('h1, h2, h3, [role="heading"]')) || (editor ? '메시지 수정' : null);
+        return options.length || fields.length || heading ? { title: heading, options, fields } : null;
+    };
+
+    const messageOptionControl = (id, close = false) => {
+        const state = optionsState();
+        const surface = state && contextualSurface(state);
+        if (!surface || surface !== state.surface) return null;
+        const node = close ? all(optionControls, surface).find(item => optionAvailable(item)
+            && closeOption.test(optionLabel(item))) : state.selection.get(id);
+        if (!node || !surface.contains(node) || !optionAvailable(node)) return null;
+        node.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+        const point = pointerPoint(node);
+        if (point && !close && !state.editor && editOption.test(optionLabel(node))) state.editing = true;
+        return point;
+    };
+
+    const focusMessageOptionField = (id) => {
+        const state = optionsState();
+        const surface = state && contextualSurface(state);
+        const field = surface && surface === state.surface && state.fields.get(id);
+        if (!field || !surface.contains(field) || !optionAvailable(field) || field.readOnly) return false;
+        field.focus();
+        if (document.activeElement !== field) return false;
+        if (field.select) field.select();
+        else {
+            const range = document.createRange();
+            range.selectNodeContents(field);
+            getSelection().removeAllRanges();
+            getSelection().addRange(range);
+        }
+        return true;
+    };
+
+    const hasMessageOptions = () => {
+        const state = optionsState();
+        return !!(state && contextualSurface(state));
+    };
+    const clearMessageOptions = () => { window.__instagramDMMessageOptions = null; };
+
+    const replyIndicator = '[data-reply-to], [data-reply-preview], [data-replying-to]';
+    const replyLabel = /^(?:replying to\b|답장 대상|.+(?:에게|에 대한) 답장(?: 중)?)/i;
+    const cancelReplyLabel = /^(?:cancel reply|remove reply|close reply|답장 (?:취소|닫기|삭제))$/i;
+    const replyContext = () => {
+        const field = composer();
+        const list = messageList();
+        for (let scope = field?.parentElement; scope && scope !== document.body; scope = scope.parentElement) {
+            if (list && scope.contains(list)) break;
+            const indicator = all(replyIndicator + ', [aria-label], [role="status"], span', scope)
+                .find(node => !field.contains(node) && visible(node)
+                    && (node.matches(replyIndicator) || replyLabel.test(label(node) || text(node))));
+            const cancel = all(controls, scope).find(node => visible(node)
+                && (cancelReplyLabel.test(controlLabel(node)) || (indicator && /^(?:close|remove|닫기)$/i.test(controlLabel(node)))));
+            if (indicator || cancel) return { indicator, cancel };
+        }
+        return null;
+    };
+    const beginReply = (reference) => {
+        const field = composer();
+        if (!field || text(field) || replyContext()) return null;
+        return messageAction(reference, replyAction)?.point ?? null;
+    };
+    const composerReady = (reply, focus = false) => {
+        const field = composer();
+        if (!field || !!replyContext() !== reply) return false;
+        if (focus) {
+            if (text(field)) return false;
+            field.focus();
+        }
+        return document.activeElement === field;
+    };
+    const cancelReply = (draft) => {
+        const field = composer();
+        const context = replyContext();
+        if (!field || !context) return false;
+        if (draft && text(field) === draft.trim()) {
+            field.focus();
+            const selection = getSelection();
+            const range = document.createRange();
+            range.selectNodeContents(field);
+            selection.removeAllRanges();
+            selection.addRange(range);
+            document.execCommand('delete');
+        }
+        context.cancel?.click();
+        return !!context.cancel;
+    };
+
+    const composerMain = () => composer()?.closest('[role="main"], main') || null;
+    const composerMediaInput = (kind) => {
+        const field = composer();
+        const main = composerMain();
+        if (!field || !main || text(field)) return null;
+        for (let scope = field.parentElement; scope && main.contains(scope); scope = scope.parentElement) {
+            const inputs = all('input[type="file"]', scope).filter(item => {
+                const accept = item.accept.toLowerCase();
+                return !item.disabled && (accept.includes(kind + '/')
+                    || (kind === 'image' ? /\.(?:png|jpe?g|webp|gif|heic)\b/ : /\.(?:mp4|mov|m4v|webm)\b/).test(accept));
+            });
+            if (inputs.length === 1) return inputs[0];
+            if (inputs.length > 1) return null;
+        }
+        return null;
+    };
+
+    const openMediaInput = () => {
+        const main = composerMain();
+        if (!main || text(composer())) return false;
+        const buttons = all(controls, main).filter(node => visible(node) && !messageList()?.contains(node)
+            && /^(?:(?:add|attach|upload|choose) (?:media|(?:a )?(?:photo|image|video)s?(?: (?:or|and) videos?)?)|(?:사진|이미지|동영상|사진 또는 동영상)(?: 추가| 첨부| 선택| 보내기)?)$/i
+                .test(controlLabel(node)));
+        if (buttons.length !== 1) return false;
+        buttons[0].click();
+        return true;
+    };
+
+    const mediaPreview = () => all('[data-media-preview], [data-attachment-preview], [role="dialog"], img[src^="blob:"], video[src^="blob:"]')
+        .filter(node => visible(node) && (node.matches('[data-media-preview], [data-attachment-preview]')
+            || (node.matches('img,video') && composerMain()?.contains(node))
+            || !!node.querySelector('[data-media-preview], [data-attachment-preview], img[src^="blob:"], video[src^="blob:"]')));
+
+    const mediaSendState = (previousTail, kind, submit = false) => {
+        const field = composer();
+        const list = messageList();
+        if (!field || text(field)) return null;
+        const last = list && parseMessages(list, true, {}, historyPosition(historyArea(list)).offset)
+            .findLast(item => item.outgoing);
+        if (previousTail !== undefined && last && previousTail !== last.id
+            && last.attachments.some(attachment => attachment.kind === kind)) return { state: 'sent' };
+        if (previousTail === undefined) return { tail: last?.id ?? null };
+        const previews = mediaPreview();
+        for (const preview of previews) {
+            for (let node = preview; node && node !== document.body; node = node.parentElement) {
+                if (list && node.contains(list) && node !== composerMain()) break;
+                const send = all(controls, node).filter(item => visible(item)
+                    && !item.disabled && item.getAttribute('aria-disabled') !== 'true'
+                    && /^(?:send(?: message| photo| video)?|전송|보내기|(?:사진|동영상) 보내기)$/i.test(controlLabel(item)));
+                if (send.length === 1) {
+                    if (submit) send[0].click();
+                    return { state: 'ready' };
+                }
+                if (node === composerMain()) break;
+            }
+        }
+        return { state: 'waiting' };
+    };
+
+    const stickerLabel = /(?:sticker|giphy|gif|스티커|움짤)/i;
+    const stickerPicker = () => all('[data-sticker-picker], [role="dialog"], [role="menu"]')
+        .find(node => visible(node) && (node.hasAttribute('data-sticker-picker') || stickerLabel.test(label(node))
+            || all('input', node).some(input => stickerLabel.test(label(input) + ' ' + input.placeholder))));
+    const openStickers = () => {
+        const main = composerMain();
+        if (!main) return false;
+        if (stickerPicker()) return true;
+        const buttons = all(controls, main).filter(node => visible(node) && stickerLabel.test(controlLabel(node))
+            && !node.closest(messageNodes) && !messageList()?.contains(node));
+        const trigger = buttons.find(node => /sticker|스티커/i.test(controlLabel(node))) || buttons[0];
+        if (!trigger) return false;
+        trigger.click();
+        return true;
+    };
+    const stickerImageURL = (image) => allowedURL(image.currentSrc || image.src,
+        ['instagram.com', 'cdninstagram.com', 'fbcdn.net', 'giphy.com', 'tenor.com']);
+    const stickerChoices = () => {
+        const picker = stickerPicker();
+        if (!picker) return null;
+        const choices = new Map();
+        for (const image of all('img', picker)) {
+            const control = image.closest(controls);
+            const thumbnailURL = stickerImageURL(image);
+            if (!control || !picker.contains(control) || !visible(control) || !thumbnailURL) continue;
+            const title = image.alt || controlLabel(control) || '스티커';
+            const id = control.getAttribute('data-sticker-id') || thumbnailURL;
+            if (!choices.has(id)) choices.set(id, { id, title, thumbnailURL, control });
+            if (choices.size >= 40) break;
+        }
+        return [...choices.values()];
+    };
+    const stickerOptions = () => stickerChoices()?.map(({control, ...option}) => option) ?? null;
+    const searchStickers = (value) => {
+        const picker = stickerPicker();
+        const field = picker && all('input:not([type="hidden"])', picker)
+            .find(input => visible(input) && (input.type === 'search' || /(?:search|검색)/i.test(label(input) + ' ' + input.placeholder)));
+        if (!field) return false;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, value);
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        return true;
+    };
+    const chooseSticker = (id) => {
+        const sticker = stickerChoices()?.find(item => item.id === id);
+        if (!sticker || !sticker.control.isConnected) return false;
+        sticker.control.click();
+        return true;
+    };
+
+    const activateAttachment = (messageID, attachmentID, attachmentPath) => {
         const list = messageList();
         if (!list || !threadID(location.pathname)) return false;
-        const message = parseMessages(list, true, {}, historyPosition(historyArea(list)).offset, true).find(item => item.id === messageID);
-        const control = message?.attachments.find(item => item.id === attachmentID)?.control;
+        const messages = parseMessages(list, true, {}, historyPosition(historyArea(list)).offset, true);
+        const matchesAsset = (item) => item.control && (!attachmentPath || assetPath(item.thumbnailURL) === attachmentPath);
+        let attachment = messages.find(item => item.id === messageID)?.attachments
+            .find(item => item.id === attachmentID && matchesAsset(item));
+        if (!attachment && attachmentPath) {
+            const candidates = messages.flatMap(item => item.attachments.filter(matchesAsset));
+            if (candidates.length === 1) attachment = candidates[0];
+        }
+        const control = attachment?.control;
         if (!control?.isConnected) return false;
         control.click();
         return true;
@@ -411,5 +925,12 @@
         return { conversations: entries };
     };
 
-    return { snapshot, composer, activateConversation, activateAttachment, scrollInbox, scrollHistory, notificationInbox };
+    return {
+        snapshot, composer, activateConversation, activateAttachment, scrollInbox, scrollHistory, notificationInbox,
+        revealMessage, openReactions, chooseReaction, expandReactions, reactionsFor,
+        openMessageOptions, messageOptions, messageOptionControl, focusMessageOptionField, hasMessageOptions, clearMessageOptions,
+        beginReply, composerReady, cancelReply, composerMediaInput, openMediaInput, mediaSendState,
+        openStickers, stickerOptions, searchStickers, chooseSticker,
+        stickersVisible: () => !!stickerPicker()
+    };
 })()

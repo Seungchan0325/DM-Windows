@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		15D31D0A3E8B48CE97E492E6 /* MessageOptionsPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A18224FE960740DA88127E07 /* MessageOptionsPanel.swift */; };
 		2291864D4B3BD516C7688ED6 /* InboxModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FF62FA085E2CEB569474848 /* InboxModel.swift */; };
 		40FE95C971C8164E4CAA8E46 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8002868C4078C307334741B6 /* Cocoa.framework */; };
 		43233BF62B7E7334401C1C9A /* InstagramDMApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04168DCD957A9AAC65D8D6B7 /* InstagramDMApp.swift */; };
@@ -19,6 +20,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		A18224FE960740DA88127E07 /* MessageOptionsPanel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MessageOptionsPanel.swift; sourceTree = "<group>"; };
 		04168DCD957A9AAC65D8D6B7 /* InstagramDMApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InstagramDMApp.swift; sourceTree = "<group>"; };
 		162863E2E4DE702165DB7D79 /* DMPage.js */ = {isa = PBXFileReference; includeInIndex = 1; path = DMPage.js; sourceTree = "<group>"; };
 		1FF62FA085E2CEB569474848 /* InboxModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InboxModel.swift; sourceTree = "<group>"; };
@@ -79,6 +81,7 @@
 				04168DCD957A9AAC65D8D6B7 /* InstagramDMApp.swift */,
 				DD5A342DA5C66A3E757FB298 /* InstagramLoginView.swift */,
 				F2DA62A039F1C018348E18C3 /* LoginSession.swift */,
+				A18224FE960740DA88127E07 /* MessageOptionsPanel.swift */,
 			);
 			name = InstagramDM;
 			path = InstagramDM;
@@ -157,6 +160,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				15D31D0A3E8B48CE97E492E6 /* MessageOptionsPanel.swift in Sources */,
 				945E7CBE25CD47A478F6F936 /* DevTools.swift in Sources */,
 				2291864D4B3BD516C7688ED6 /* InboxModel.swift in Sources */,
 				A8A97AE602C9032693B1D54E /* InboxView.swift in Sources */,
