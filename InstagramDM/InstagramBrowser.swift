@@ -90,14 +90,21 @@ struct Message: Identifiable, Decodable, Equatable {
         let excerpt: String
     }
 
+    struct ReceiptMarker {
+        let messageID: String
+        let read: Bool
+        let readers: [String]
+    }
+
     private(set) var id: String
     private var browserID: String?
     private(set) var itemID: String?
     let body: String
     let attachments: [MessageAttachment]
-    let readers: [String]
-    let seen: Bool
+    private(set) var readers: [String]
+    private(set) var seen: Bool
     let author: String?
+    private(set) var senderKey: String?
     let avatarURL: URL?
     let outgoing: Bool
     private(set) var historyOffset: Double
@@ -128,6 +135,30 @@ struct Message: Identifiable, Decodable, Equatable {
 }
 
 extension Message {
+    func continuesSender(after previous: Message) -> Bool {
+        guard outgoing == previous.outgoing else { return false }
+        if outgoing { return true }
+        if let senderKey, let priorKey = previous.senderKey { return senderKey == priorKey }
+        guard let author, let previousAuthor = previous.author,
+              author.caseInsensitiveCompare(previousAuthor) == .orderedSame else { return false }
+        if let avatarURL, let priorAvatar = previous.avatarURL {
+            return avatarURL.path == priorAvatar.path
+        }
+        return true
+    }
+
+    static func receiptMarker(in messages: [Message], networkReaders: [String: Set<String>]) -> ReceiptMarker? {
+        var latestSent: Message?
+        for message in messages.reversed() where message.outgoing && message.delivery == nil {
+            if latestSent == nil { latestSent = message }
+            let readers = Set(message.readers).union(message.itemID.flatMap { networkReaders[$0] } ?? [])
+            if message.seen || !readers.isEmpty {
+                return ReceiptMarker(messageID: message.id, read: true, readers: readers.sorted())
+            }
+        }
+        return latestSent.map { ReceiptMarker(messageID: $0.id, read: false, readers: []) }
+    }
+
     static func prependHistory(_ window: [Message], to cached: [Message]) -> [Message]? {
         join(window, before: cached, refreshMatched: false)
     }
@@ -232,6 +263,9 @@ extension Message {
             updated.itemID = incoming.itemID ?? old.itemID
             updated.historyOffset = incoming.historyOffset
             updated.quote = incoming.quote ?? old.quote
+            updated.senderKey = incoming.senderKey ?? old.senderKey
+            updated.seen = incoming.seen || old.seen
+            updated.readers = Set(incoming.readers).union(old.readers).sorted()
             joined[best.start + index] = updated
         }
         return joined
@@ -952,7 +986,9 @@ final class InstagramBrowser {
                       let receipt = seen[id] as? Fields, let item = receipt["item_id"] as? String else { continue }
                 readers[item, default: []].insert(username)
             }
-            network.readersByThread[threadID] = readers
+            for (item, names) in readers {
+                network.readersByThread[threadID, default: [:]][item, default: []].formUnion(names)
+            }
         }
     }
 }

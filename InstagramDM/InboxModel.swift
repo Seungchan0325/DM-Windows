@@ -56,6 +56,8 @@ final class InboxModel: ObservableObject {
     private var browser: InstagramBrowser?
     @Published private(set) var isFocused = false
     private var work: Task<Void, Never>?
+    private var watchDelay: Task<Void, Never>?
+    private var receiptProbe: (thread: String, until: ContinuousClock.Instant)?
     private var pagination: Task<Void, Never>?
     private var historyPagination: Task<Void, Never>?
     private var historyCursor = 0.0
@@ -544,8 +546,17 @@ final class InboxModel: ObservableObject {
             if state == .connecting && ContinuousClock.now >= deadline {
                 throw SessionError.unavailable("DM 화면을 불러오지 못했습니다.")
             }
-            let delay = state == .connecting ? 300 : (isFocused ? 1700 : 3500)
-            try await Task.sleep(for: .milliseconds(delay))
+            let probingReceipt = receiptProbe.map { $0.thread == selectedThread && $0.until > .now } == true
+            let delay = state == .connecting ? 300 : (probingReceipt ? 350 : 1700)
+            let sleep = Task<Void, Never> { try? await Task.sleep(for: .milliseconds(delay)) }
+            watchDelay = sleep
+            await withTaskCancellationHandler {
+                await sleep.value
+            } onCancel: {
+                sleep.cancel()
+            }
+            try Task.checkCancellation()
+            watchDelay = nil
         }
     }
 
@@ -678,6 +689,8 @@ final class InboxModel: ObservableObject {
         defer { sending = false }
         do {
             try await perform(browser)
+            receiptProbe = (thread, .now + .seconds(6))
+            watchDelay?.cancel()
             if let index = pendingSends[thread]?.firstIndex(where: { $0.message.id == outgoing.id }) {
                 pendingSends[thread]?[index].deadline = .now + .seconds(15)
             }

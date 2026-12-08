@@ -329,29 +329,37 @@ struct InboxView: View {
 
     private func transcript(_ id: String, viewportHeight: CGFloat) -> some View {
         let requestHistory = historyScrollAction(thread: id)
+        let messages = model.messages
+        let receipt = Message.receiptMarker(in: messages, networkReaders: model.network.readersByThread[id] ?? [:])
         return ScrollViewReader { proxy in
             ScrollView {
                 // Measuring the loaded rows together keeps the splice stable as the clip moves.
-                VStack(alignment: .leading, spacing: 17) {
-                    ForEach(model.messages) { message in
-                        messageRow(message)
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
+                        let continues = index > 0 && message.continuesSender(after: messages[index - 1])
+                        messageRow(message, showsSender: !continues, receipt: receipt?.messageID == message.id ? receipt : nil)
                             .background {
                                 TranscriptMarker(viewport: transcriptViewport, messageID: message.id)
                                     .accessibilityHidden(true)
                             }
+                            .padding(.top, index == 0 ? 0 : (continues ? 4 : 17))
                             .id(message.id)
                             .transition(reduceMotion ? .identity : .messageArrival)
                     }
                     if model.remoteTyping {
                         TypingIndicator(palette: palette)
                             .padding(.leading, 39)
+                            .padding(.top, 17)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     if model.messages.isEmpty && !model.remoteTyping {
                         Text("화면에서 읽을 수 있는 메시지가 없습니다.")
                             .foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.top, 30)
                     } else {
-                        Color.clear.frame(height: 3).id(ThreadScrollEnd.bottom).accessibilityHidden(true)
+                        Color.clear.frame(height: 3)
+                            .padding(.top, 17)
+                            .id(ThreadScrollEnd.bottom)
+                            .accessibilityHidden(true)
                     }
                 }
                 .padding([.horizontal, .top], 20)
@@ -528,21 +536,28 @@ struct InboxView: View {
 
     private enum ThreadScrollEnd { case bottom }
 
-    private func messageRow(_ message: Message) -> some View {
-        let receiptNames = model.network.readersByThread[model.selectedThread ?? ""]?[message.itemID ?? ""] ?? []
-        let readers = Set(message.readers).union(receiptNames).sorted()
+    private func messageRow(_ message: Message, showsSender: Bool, receipt: Message.ReceiptMarker?) -> some View {
         let sender = message.author ?? (message.outgoing ? "나" : "참여자")
         let stickerOnly = message.body.isEmpty && !message.attachments.isEmpty
             && message.attachments.allSatisfy { $0.kind == .sticker }
 
         return HStack(alignment: .top, spacing: 9) {
             if message.outgoing { Spacer(minLength: 18) }
-            if !message.outgoing { avatar(sender, url: message.avatarURL, size: 30) }
+            if !message.outgoing { senderAvatar(sender, url: message.avatarURL, visible: showsSender) }
             VStack(alignment: message.outgoing ? .trailing : .leading, spacing: 5) {
-                Text(sender).font(.caption.weight(.semibold)).foregroundStyle(palette.muted)
-                    .lineLimit(1)
+                if showsSender {
+                    Text(sender).font(.caption.weight(.semibold)).foregroundStyle(palette.muted)
+                        .lineLimit(1)
+                }
                 HStack(spacing: 5) {
-                    if message.outgoing { messageActions(message) }
+                    if message.outgoing {
+                        messageActions(message)
+                        if let receipt {
+                            readCheck(receipt)
+                        } else {
+                            Color.clear.frame(width: 12, height: 0).accessibilityHidden(true)
+                        }
+                    }
                     VStack(alignment: .leading, spacing: 8) {
                         if let quote = message.quote { replyExcerpt(quote) }
                         ForEach(message.attachments) { attachment in
@@ -597,16 +612,34 @@ struct InboxView: View {
                 }
                 if message.delivery == .unconfirmed {
                     Text("전송 확인 안 됨").font(.caption).foregroundStyle(palette.muted)
-                } else if message.seen || !readers.isEmpty {
-                    Label(readers.isEmpty ? "읽음" : "읽음 · " + readers.joined(separator: ", "), systemImage: "checkmark")
-                        .font(.caption).foregroundStyle(palette.muted)
                 }
             }
             .frame(maxWidth: 401, alignment: message.outgoing ? .trailing : .leading)
-            if message.outgoing { avatar(sender, url: message.avatarURL, size: 30) }
+            if message.outgoing { senderAvatar(sender, url: message.avatarURL, visible: showsSender) }
             if !message.outgoing { Spacer(minLength: 18) }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private func senderAvatar(_ sender: String, url: URL?, visible: Bool) -> some View {
+        if visible {
+            avatar(sender, url: url, size: 30)
+        } else {
+            Color.clear.frame(width: 30, height: 0).accessibilityHidden(true)
+        }
+    }
+
+    private func readCheck(_ receipt: Message.ReceiptMarker) -> some View {
+        let status = receipt.read
+            ? (receipt.readers.isEmpty ? "읽음" : "읽음 · " + receipt.readers.joined(separator: ", "))
+            : "전송됨"
+        return Image(systemName: "checkmark")
+            .font(.system(size: 9, weight: .semibold))
+            .foregroundStyle(receipt.read ? palette.connected : palette.muted.opacity(0.62))
+            .frame(width: 12)
+            .help(status)
+            .accessibilityLabel(status)
     }
 
     private func replyExcerpt(_ quote: Message.Quote) -> some View {

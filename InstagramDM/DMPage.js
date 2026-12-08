@@ -181,7 +181,8 @@
         const peerLink = header && all('a[href]', header).find(link => handleFor(link) && avatarIn(link));
         const avatar = avatarIn(peerLink);
         const peer = peerLink ? {
-            name: text(heading) || avatarLabel(avatar) || handleFor(peerLink), avatarURL: imageURL(avatar)
+            name: text(heading) || avatarLabel(avatar) || handleFor(peerLink),
+            handle: handleFor(peerLink), avatarURL: imageURL(avatar)
         } : null;
         const ownLink = all('a[href]').find(link => {
             if (threadList()?.contains(link) || messageList()?.contains(link) || header?.contains(link)) return false;
@@ -203,8 +204,9 @@
         const avatar = all('img', scope).find(image => outsideMessage(image)
             && (image.hasAttribute('data-sender-avatar') || avatarLabel(image)
                 || handleFor(image.closest('a[href]'))));
-        const name = text(nameNode) || avatarLabel(avatar) || handleFor(avatar?.closest('a[href]'));
-        return name || avatar ? { name, avatarURL: imageURL(avatar) } : null;
+        const handle = handleFor(avatar?.closest('a[href]'));
+        const name = text(nameNode) || avatarLabel(avatar) || handle;
+        return name || avatar ? { name, handle, avatarURL: imageURL(avatar) } : null;
     };
 
     const attachmentsIn = (content) => {
@@ -377,6 +379,30 @@
         return null;
     };
 
+    const standaloneReceipts = (node) => [node, ...all(receiptLabels, node)]
+        .filter(item => visible(item) && !item.closest('[data-igd-message-actions-hidden], ' + quoteMarkup))
+        .map(readReceipt);
+
+    const receiptsForMessage = (row, content, list) => {
+        const receipts = [row, ...all(receiptLabels, row)].filter(node =>
+            visible(node) && !node.closest('[data-igd-message-actions-hidden], ' + quoteMarkup)
+            && (node.hasAttribute('data-read-by') || (node !== row && (!content.contains(node)
+                || (label(node) !== text(node) && !!readReceipt(node).readers.length))))
+        ).map(readReceipt);
+        const bottom = row.getBoundingClientRect().bottom;
+        for (let owner = row, depth = 0; owner.parentElement && owner !== list && depth < 5; depth++, owner = owner.parentElement) {
+            if (all(messageNodes, owner).some(node => !row.contains(node) && !node.contains(row))) break;
+            for (const sibling of [owner.nextElementSibling, owner.previousElementSibling]) {
+                if (!sibling || sibling.matches(messageNodes) || sibling.querySelector(messageNodes) || !visible(sibling)) continue;
+                const distance = sibling.getBoundingClientRect().top - bottom;
+                if (distance < -2 || distance > 40) continue;
+                receipts.push(...standaloneReceipts(sibling));
+                if (genericReceipt.test(text(sibling))) receipts.push({ seen: true, readers: [] });
+            }
+        }
+        return receipts;
+    };
+
     const parseMessages = (list, hasDedicatedList, people, historyOffset = 0, includeControls = false) => {
         const rows = all(messageNodes, list).filter(row =>
             !threadList()?.contains(row) && !row.closest('[aria-hidden="true"]')
@@ -406,7 +432,6 @@
             const body = messageText(content);
             const attachments = attachmentsIn(content);
             if (!body && !attachments.length) return [];
-            const receipts = all(receiptLabels, row).map(readReceipt);
             const nestedIDs = new Set(all('[data-item-id], [data-message-id]', row).map(messageItemID));
             const itemID = messageItemID(row) || (nestedIDs.size === 1 && [...nestedIDs][0]) || null;
             const explicitDirection = row.getAttribute('data-outgoing');
@@ -414,6 +439,11 @@
                 && getComputedStyle(row.parentElement).flexDirection === 'row-reverse';
             const outgoing = explicitDirection === null ? alignedRight : explicitDirection === 'true';
             const person = outgoing ? people.own : groupParticipant(row) || people.peer;
+            const senderID = row.getAttribute('data-sender-id');
+            const sender = row.getAttribute('data-sender');
+            const senderKey = senderID ? 'id:' + senderID
+                : !sender && person?.handle ? 'handle:' + person.handle.toLowerCase() : null;
+            const receipts = outgoing ? receiptsForMessage(row, content, list) : [];
             const key = JSON.stringify([labelledContent?.id, body, outgoing,
                 attachments.map(attachment => [attachment.kind,
                     assetPath(attachment.thumbnailURL || attachment.sourceURL)])]);
@@ -425,7 +455,8 @@
                 })),
                 readers: [...new Set(receipts.flatMap(receipt => receipt.readers))],
                 seen: receipts.some(receipt => receipt.seen),
-                author: row.getAttribute('data-sender') || person?.name || null,
+                author: sender || person?.name || null,
+                senderKey,
                 avatarURL: mediaURL(row.getAttribute('data-sender-avatar')) || person?.avatarURL || null,
                 outgoing, historyOffset, parsedReactions: messageReactions(row, content), quote: messageQuote(row),
                 delivery: outgoing && (row.matches(sendingStatus) || all(sendingStatus, row).some(visible)) ? 'sending' : null,
@@ -438,11 +469,12 @@
             const footerNodes = [...(list.querySelector(':scope > div > div')?.children || [])].filter(node =>
                 !node.matches(messageNodes) && !node.querySelector(messageNodes)
                 && node.getBoundingClientRect().top >= lastRow.rect.bottom - 1);
-            const read = footerNodes.flatMap(node => [readReceipt(node), ...all(receiptLabels, node).map(readReceipt)]);
-            const lastOutgoing = result.findLast(message => message.outgoing);
-            if (lastOutgoing && (footerNodes.some(node => genericReceipt.test(text(node))) || read.some(item => item.seen))) {
-                lastOutgoing.seen = true;
-                lastOutgoing.readers = [...new Set([...lastOutgoing.readers, ...read.flatMap(item => item.readers)])];
+            const read = footerNodes.flatMap(standaloneReceipts);
+            const last = result.at(-1);
+            if (last.outgoing && (footerNodes.some(node => visible(node) && genericReceipt.test(text(node)))
+                || read.some(item => item.seen))) {
+                last.seen = true;
+                last.readers = [...new Set([...last.readers, ...read.flatMap(item => item.readers)])];
             }
         }
         return result;
