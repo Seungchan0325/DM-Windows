@@ -1,5 +1,6 @@
 import AppKit
 import AVKit
+import Observation
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -9,7 +10,7 @@ struct InboxView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var model: InboxModel
     @State private var search = ""
-    @State private var drafts: [String: String] = [:]
+    @State private var drafts = MessageDrafts()
     @State private var replyDrafts: [String: ReplyDraft] = [:]
     @FocusState private var composerFocused: Bool
     @State private var mediaDrafts: [String: URL] = [:]
@@ -492,25 +493,11 @@ struct InboxView: View {
                 .popover(isPresented: $showsStickers, arrowEdge: .bottom) {
                     StickerPicker(model: model, thread: id, palette: palette) { showsStickers = false }
                 }
-                TextField("메시지 쓰기", text: Binding(
-                    get: { drafts[id, default: ""] }, set: { drafts[id] = $0 }
-                ))
-                .focused($composerFocused)
-                .textFieldStyle(.plain)
-                .padding(.horizontal, 10)
-                .frame(height: 30)
-                .background(palette.field, in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(palette.rule, lineWidth: 1))
-                .onSubmit { submit(id) }
-                Button { submit(id) } label: {
-                    if model.sending { ProgressView().controlSize(.small) }
-                    else { Label("보내기", systemImage: "arrow.up") }
+                MessageInput(thread: id, drafts: drafts, focused: $composerFocused, palette: palette,
+                             canSend: model.canSend, sending: model.sending,
+                             hasAttachment: mediaDrafts[id] != nil && reply == nil) {
+                    submit(id)
                 }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .tint(palette.action)
-                    .disabled(!model.canSend || ((mediaDrafts[id] == nil || reply != nil)
-                        && drafts[id, default: ""].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
             }
             .padding(15)
             .background(palette.chrome)
@@ -880,11 +867,11 @@ struct InboxView: View {
             }
             return
         }
-        let text = drafts[id, default: ""]
+        let text = drafts.textByThread[id, default: ""]
         guard model.canSend, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         Task {
             let submitted = await model.send(text, thread: id, replyingTo: reply?.id, quote: reply?.quote)
-            if submitted && drafts[id] == text { drafts[id] = nil }
+            if submitted && drafts.textByThread[id] == text { drafts.textByThread[id] = nil }
             if submitted && replyDrafts[id]?.id == reply?.id { replyDrafts[id] = nil }
         }
     }
@@ -904,6 +891,48 @@ struct InboxView: View {
         let message: Message
         let thread: String
         var id: String { message.id }
+    }
+}
+
+@Observable
+private final class MessageDrafts {
+    var textByThread: [String: String] = [:]
+}
+
+private struct MessageInput: View {
+    let thread: String
+    let drafts: MessageDrafts
+    let focused: FocusState<Bool>.Binding
+    let palette: InboxPalette
+    let canSend: Bool
+    let sending: Bool
+    let hasAttachment: Bool
+    let submit: () -> Void
+
+    var body: some View {
+        let text = drafts.textByThread[thread, default: ""]
+        HStack(spacing: 10) {
+            TextField("메시지 쓰기", text: Binding(
+                get: { drafts.textByThread[thread, default: ""] },
+                set: { drafts.textByThread[thread] = $0 }
+            ))
+            .focused(focused)
+            .textFieldStyle(.plain)
+            .padding(.horizontal, 10)
+            .frame(height: 30)
+            .background(palette.field, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(palette.rule, lineWidth: 1))
+            .onSubmit(submit)
+
+            Button(action: submit) {
+                if sending { ProgressView().controlSize(.small) }
+                else { Label("보내기", systemImage: "arrow.up") }
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .tint(palette.action)
+            .disabled(!canSend || (!hasAttachment && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+        }
     }
 }
 

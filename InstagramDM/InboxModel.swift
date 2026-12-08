@@ -359,17 +359,19 @@ final class InboxModel: ObservableObject {
     private func mergeConversations(from snapshot: Snapshot) {
         if snapshot.inboxScrollTop >= farthestInboxPosition {
             farthestInboxPosition = snapshot.inboxScrollTop
-            canLoadMore = snapshot.inboxCanAdvance
+            if canLoadMore != snapshot.inboxCanAdvance { canLoadMore = snapshot.inboxCanAdvance }
         }
         guard !snapshot.conversations.isEmpty else { return }
         let incoming = Dictionary(uniqueKeysWithValues: snapshot.conversations.map { ($0.id, $0) })
         let current = Set(conversations.map(\.id))
+        let merged: [Conversation]
         if snapshot.inboxScrollTop < 1 {
-            conversations = snapshot.conversations + conversations.filter { incoming[$0.id] == nil }
+            merged = snapshot.conversations + conversations.filter { incoming[$0.id] == nil }
         } else {
-            conversations = conversations.map { incoming[$0.id] ?? $0 }
+            merged = conversations.map { incoming[$0.id] ?? $0 }
                 + snapshot.conversations.filter { !current.contains($0.id) }
         }
+        if merged != conversations { conversations = merged }
     }
 
     func select(_ id: String?) {
@@ -520,7 +522,7 @@ final class InboxModel: ObservableObject {
                     sawEmptyTranscript = result.threadReady && result.messages.isEmpty
                     if conversationReady && (result.thread == nil || !result.messages.isEmpty || showEmpty) {
                         mergeConversations(from: result)
-                        snapshot = result
+                        if snapshot != result { snapshot = result }
                         if !loadingOlder && resolvingAttachmentID == nil && result.historyOffset <= 1 {
                             if !updateMessages(from: result, reset: resetMessageWindow) {
                                 try? await recoverLatest(result, browser: browser)
@@ -529,9 +531,11 @@ final class InboxModel: ObservableObject {
                             resetMessageWindow = false
                         }
                         let typingRow = result.conversations.first { $0.id == selected }?.preview
-                        remoteTyping = result.thread != nil && (result.remoteTyping || Self.isTyping(typingRow))
-                        network = browser.network
-                        state = .ready
+                        let typing = result.thread != nil && (result.remoteTyping || Self.isTyping(typingRow))
+                        if remoteTyping != typing { remoteTyping = typing }
+                        let latestNetwork = browser.network
+                        if network != latestNetwork { network = latestNetwork }
+                        if state != .ready { state = .ready }
                         startNotificationPolling(browser)
                         if !loadingOlder, resolvingAttachmentID == nil, reactingMessageID == nil, !sending,
                            !inspectingMessageOptions,
