@@ -1,0 +1,348 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		2291864D4B3BD516C7688ED6 /* InboxModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FF62FA085E2CEB569474848 /* InboxModel.swift */; };
+		40FE95C971C8164E4CAA8E46 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8002868C4078C307334741B6 /* Cocoa.framework */; };
+		43233BF62B7E7334401C1C9A /* InstagramDMApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04168DCD957A9AAC65D8D6B7 /* InstagramDMApp.swift */; };
+		945E7CBE25CD47A478F6F936 /* DevTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49007E99F2611CF08666D4B8 /* DevTools.swift */; };
+		A17520E4E2575E456175119E /* LoginSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2DA62A039F1C018348E18C3 /* LoginSession.swift */; };
+		A8A97AE602C9032693B1D54E /* InboxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A75CC843106A7BBCEE3BA8D /* InboxView.swift */; };
+		ADA68DDEF2CC7C3BF4A5C1BE /* InstagramLoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD5A342DA5C66A3E757FB298 /* InstagramLoginView.swift */; };
+		D6578D6DFEEB2526EF199B1D /* InstagramBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DEB5492654B8D0A613B6079 /* InstagramBrowser.swift */; };
+		F8D1E690099BED5E700FB800 /* DMPage.js in Resources */ = {isa = PBXBuildFile; fileRef = 162863E2E4DE702165DB7D79 /* DMPage.js */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		04168DCD957A9AAC65D8D6B7 /* InstagramDMApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InstagramDMApp.swift; sourceTree = "<group>"; };
+		162863E2E4DE702165DB7D79 /* DMPage.js */ = {isa = PBXFileReference; includeInIndex = 1; path = DMPage.js; sourceTree = "<group>"; };
+		1FF62FA085E2CEB569474848 /* InboxModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InboxModel.swift; sourceTree = "<group>"; };
+		2A75CC843106A7BBCEE3BA8D /* InboxView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InboxView.swift; sourceTree = "<group>"; };
+		49007E99F2611CF08666D4B8 /* DevTools.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DevTools.swift; sourceTree = "<group>"; };
+		6DEB5492654B8D0A613B6079 /* InstagramBrowser.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InstagramBrowser.swift; sourceTree = "<group>"; };
+		8002868C4078C307334741B6 /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.0.sdk/System/Library/Frameworks/Cocoa.framework; sourceTree = DEVELOPER_DIR; };
+		A695D887FCE1F2474C640894 /* InstagramDM.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = InstagramDM.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		DD5A342DA5C66A3E757FB298 /* InstagramLoginView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InstagramLoginView.swift; sourceTree = "<group>"; };
+		F2DA62A039F1C018348E18C3 /* LoginSession.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LoginSession.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		E3F91A34424371F63FAEF85E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				40FE95C971C8164E4CAA8E46 /* Cocoa.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		223007F676734109F0FFD24A = {
+			isa = PBXGroup;
+			children = (
+				5FAD19AB123FD46D8EDEA276 /* Products */,
+				4BD226EA829F2DC764ADE9B1 /* Frameworks */,
+				6C61C62F4804D3E2157A7014 /* InstagramDM */,
+			);
+			sourceTree = "<group>";
+		};
+		4BD226EA829F2DC764ADE9B1 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				DA76F41C17EDB8A0BCC06CB9 /* OS X */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		5FAD19AB123FD46D8EDEA276 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A695D887FCE1F2474C640894 /* InstagramDM.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		6C61C62F4804D3E2157A7014 /* InstagramDM */ = {
+			isa = PBXGroup;
+			children = (
+				162863E2E4DE702165DB7D79 /* DMPage.js */,
+				49007E99F2611CF08666D4B8 /* DevTools.swift */,
+				1FF62FA085E2CEB569474848 /* InboxModel.swift */,
+				2A75CC843106A7BBCEE3BA8D /* InboxView.swift */,
+				6DEB5492654B8D0A613B6079 /* InstagramBrowser.swift */,
+				04168DCD957A9AAC65D8D6B7 /* InstagramDMApp.swift */,
+				DD5A342DA5C66A3E757FB298 /* InstagramLoginView.swift */,
+				F2DA62A039F1C018348E18C3 /* LoginSession.swift */,
+			);
+			name = InstagramDM;
+			path = InstagramDM;
+			sourceTree = "<group>";
+		};
+		DA76F41C17EDB8A0BCC06CB9 /* OS X */ = {
+			isa = PBXGroup;
+			children = (
+				8002868C4078C307334741B6 /* Cocoa.framework */,
+			);
+			name = "OS X";
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		6CE55DBB4F686D071C0DF643 /* InstagramDM */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2FF393AED238C09B5C9CA59B /* Build configuration list for PBXNativeTarget "InstagramDM" */;
+			buildPhases = (
+				FEBDB831E2C71586174146CF /* Sources */,
+				E3F91A34424371F63FAEF85E /* Frameworks */,
+				2C9D5DE000F9D34E98FB0E5A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = InstagramDM;
+			productName = InstagramDM;
+			productReference = A695D887FCE1F2474C640894 /* InstagramDM.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		1FE0453EB8B9A8F483051867 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = AC42164FF4B64599972F9949 /* Build configuration list for PBXProject "InstagramDM" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 223007F676734109F0FFD24A;
+			minimizedProjectReferenceProxies = 0;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 5FAD19AB123FD46D8EDEA276 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				6CE55DBB4F686D071C0DF643 /* InstagramDM */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		2C9D5DE000F9D34E98FB0E5A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F8D1E690099BED5E700FB800 /* DMPage.js in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		FEBDB831E2C71586174146CF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				945E7CBE25CD47A478F6F936 /* DevTools.swift in Sources */,
+				2291864D4B3BD516C7688ED6 /* InboxModel.swift in Sources */,
+				A8A97AE602C9032693B1D54E /* InboxView.swift in Sources */,
+				D6578D6DFEEB2526EF199B1D /* InstagramBrowser.swift in Sources */,
+				43233BF62B7E7334401C1C9A /* InstagramDMApp.swift in Sources */,
+				ADA68DDEF2CC7C3BF4A5C1BE /* InstagramLoginView.swift in Sources */,
+				A17520E4E2575E456175119E /* LoginSession.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		2EE37A678134035BFDBC77DF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.yeonfish.InstagramDM;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		CE08CCD8A0EDCA634676A24E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.yeonfish.InstagramDM;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		EDD8D8FED9CBB658D89E24C4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		F467376FD3E4FDE81755A429 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2FF393AED238C09B5C9CA59B /* Build configuration list for PBXNativeTarget "InstagramDM" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CE08CCD8A0EDCA634676A24E /* Release */,
+				2EE37A678134035BFDBC77DF /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AC42164FF4B64599972F9949 /* Build configuration list for PBXProject "InstagramDM" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F467376FD3E4FDE81755A429 /* Debug */,
+				EDD8D8FED9CBB658D89E24C4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 1FE0453EB8B9A8F483051867 /* Project object */;
+}
