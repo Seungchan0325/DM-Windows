@@ -5,6 +5,21 @@
     const threadID = (path) => /^\/direct\/t\/([\w-]+)\/?$/.exec(path)?.[1] || null;
     const threadList = () => document.querySelector('[data-pagelet="IGDInboxThreadListScrollableAreaPagelet"]');
     const visible = (node) => !!node?.getClientRects().length && !node.closest('[aria-hidden="true"]');
+
+    const dismissInboxNotificationPrompt = () => {
+        if (location.origin !== 'https://www.instagram.com' || !/^\/direct\/inbox\/?$/.test(location.pathname)
+            || !threadList()?.closest('[aria-hidden="true"]')) return;
+
+        for (const dialog of all('[role="dialog"], [role="alertdialog"], dialog').filter(visible)) {
+            const heading = dialog.querySelector('h1, h2, h3, [role="heading"]');
+            if (!/^(?:Turn on Notifications|알림 설정)$/i.test(text(heading) || label(dialog))) continue;
+            const later = all('button, [role="button"]', dialog).find(node => visible(node)
+                && /^(?:Not Now|나중에 하기)$/i.test(label(node) || text(node)));
+            later?.click();
+            return;
+        }
+    };
+
     const composer = () => all('[contenteditable="true"][role="textbox"], main [contenteditable="true"]')
         .find(node => visible(node) && !threadList()?.contains(node));
     const exactUnread = (node) => node.getAttribute('data-unread') === 'true'
@@ -966,6 +981,7 @@
     };
 
     const snapshot = () => {
+        dismissInboxNotificationPrompt();
         const thread = threadID(location.pathname);
         const field = composer();
         const chat = field?.closest('[role="main"], main') || document.querySelector('[role="main"], main');
@@ -1000,7 +1016,7 @@
             isDirect: location.pathname.startsWith('/direct/'),
             threadReady,
             remoteTyping: threadReady && remoteTyping(dedicatedList),
-            inboxReady: !!threadList() || conversations.length > 0 || !!field || !!dedicatedList,
+            inboxReady: visible(threadList()) || conversations.length > 0 || !!field || !!dedicatedList,
             thread, title: text(heading), threadAvatarURL: imageURL(avatarIn(liveHeader)), canSend: !!field, conversations, messages,
             historyOffset: history.offset, historyExtent: history.extent,
             inboxScrollTop: scrollTop,
@@ -1008,7 +1024,9 @@
         };
     };
     const notificationInbox = () => {
-        if (location.origin !== 'https://www.instagram.com' || location.pathname !== '/direct/inbox/' || !threadList()) return null;
+        dismissInboxNotificationPrompt();
+        if (location.origin !== 'https://www.instagram.com' || location.pathname !== '/direct/inbox/'
+            || !visible(threadList())) return null;
         const entries = conversationRows().map(({node, ...row}) => row);
         return { conversations: entries };
     };
