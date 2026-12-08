@@ -24,6 +24,7 @@ final class InboxModel: ObservableObject {
     @Published private(set) var network = NetworkStatus()
     @Published private(set) var sending = false
     @Published private(set) var importingSession = false
+    @Published private(set) var showingChromiumLogin = false
     @Published private(set) var resolvingAttachmentID: String?
     @Published private(set) var reactingMessageID: String?
     @Published private(set) var recoveringLatest = false
@@ -55,6 +56,7 @@ final class InboxModel: ObservableObject {
     private var pendingSends: [String: [PendingSend]] = [:]
     private var executable: URL?
     private var browser: InstagramBrowser?
+    private var chromiumLoginTask: Task<Void, Never>?
     @Published private(set) var isFocused = false
     private var work: Task<Void, Never>?
     private var watchDelay: Task<Void, Never>?
@@ -67,8 +69,15 @@ final class InboxModel: ObservableObject {
     private var tabSwitch: Task<Void, Never>?
     private var notificationPolling: Task<Void, Never>?
     private var farthestInboxPosition = 0.0
-    private let profile = URL.applicationSupportDirectory
-        .appending(path: "InstagramDM/Chromium", directoryHint: .isDirectory)
+    private var profile: URL {
+        let name = executable == bundledChromium ? "BundledChromium" : "Chromium"
+        return URL.applicationSupportDirectory.appending(path: "InstagramDM/\(name)", directoryHint: .isDirectory)
+    }
+
+    private let bundledChromium = Bundle(url: Bundle.main.bundleURL
+        .appending(path: "Contents/Helpers/Chromium.app", directoryHint: .isDirectory))?.executableURL
+
+    var canUseBundledChromium: Bool { bundledChromium != nil && executable != bundledChromium && state != .authenticating }
 
     var canSend: Bool {
         isFocused && state == .ready && selectedThread != nil && snapshot?.thread == selectedThread
@@ -89,14 +98,13 @@ final class InboxModel: ObservableObject {
         let provided = arguments.firstIndex(of: "--chromium").flatMap { index in
             arguments.indices.contains(index + 1) ? arguments[index + 1] : nil
         }
-        let options = [provided, UserDefaults.standard.string(forKey: "ChromiumExecutable"),
-                       "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]
+        let systemChrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+        let selected = UserDefaults.standard.string(forKey: "ExplicitChromiumExecutable")
+        let previous = UserDefaults.standard.string(forKey: "ChromiumExecutable")
+        let options = [provided, selected, bundledChromium?.path(percentEncoded: false), previous, systemChrome]
         executable = options.compactMap { $0 }.map { URL(fileURLWithPath: $0) }
             .first { FileManager.default.isExecutableFile(atPath: $0.path) }
-        if let executable {
-            UserDefaults.standard.set(executable.path, forKey: "ChromiumExecutable")
-            state = .paused
-        }
+        if executable != nil { state = .paused }
     }
 
     func chooseBrowser() {
@@ -106,13 +114,23 @@ final class InboxModel: ObservableObject {
         panel.allowedContentTypes = [.applicationBundle]
         guard panel.runModal() == .OK, let url = panel.url,
               let binary = Bundle(url: url)?.executableURL else { return }
+        switchBrowser(to: binary, rememberedPath: binary.path)
+    }
+
+    func useBundledChromium() {
+        guard canUseBundledChromium, let bundledChromium else { return }
+        switchBrowser(to: bundledChromium, rememberedPath: nil)
+    }
+
+    private func switchBrowser(to binary: URL, rememberedPath: String?) {
         Task {
             stopNotificationPolling()
             pause()
             await browser?.stop()
             browser = nil
+            resetInbox()
             executable = binary
-            UserDefaults.standard.set(binary.path, forKey: "ChromiumExecutable")
+            UserDefaults.standard.set(rememberedPath, forKey: "ExplicitChromiumExecutable")
             reload()
         }
     }
@@ -720,6 +738,10 @@ final class InboxModel: ObservableObject {
         pause()
         actionError = nil
         state = .authenticating
+        resetInbox()
+    }
+
+    private func resetInbox() {
         conversations = []
         canLoadMore = false
         farthestInboxPosition = 0
@@ -738,18 +760,48 @@ final class InboxModel: ObservableObject {
 
     func cancelLogin() {
         guard state == .authenticating, !importingSession else { return }
+        chromiumLoginTask?.cancel()
         actionError = nil
         state = .paused
         reload()
     }
 
+    func beginChromiumLogin() {
+        guard state == .authenticating, !importingSession, chromiumLoginTask == nil, let executable else { return }
+        actionError = nil
+        showingChromiumLogin = true
+        chromiumLoginTask = Task {
+            let folder = FileManager.default.temporaryDirectory.appending(path: "InstagramDM-Login-\(UUID())")
+            defer {
+                try? FileManager.default.removeItem(at: folder)
+                chromiumLoginTask = nil
+                showingChromiumLogin = false
+            }
+            do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false,
+                                                        attributes: [.posixPermissions: 0o700])
+                guard let cookies = try await ChromiumLogin().authenticate(in: executable, profile: folder),
+                      !Task.isCancelled, state == .authenticating else { return }
+                if await finishLogin({ try await $0.importInstagramCookies(cookies) }) {
+                    NSApp.activate()
+                }
+            } catch {
+                if !Task.isCancelled, state == .authenticating { actionError = error.localizedDescription }
+            }
+        }
+    }
+
     func importSession(_ cookies: [HTTPCookie]) async -> Bool {
+        await finishLogin { try await $0.importInstagramSession(cookies) }
+    }
+
+    private func finishLogin(_ transfer: (InstagramBrowser) async throws -> Void) async -> Bool {
         guard state == .authenticating, !importingSession, let executable else { return false }
         importingSession = true
         defer { importingSession = false }
         do {
             let browser = try startBrowser(executable: executable)
-            try await browser.importInstagramSession(cookies)
+            try await transfer(browser)
             actionError = nil
             state = .paused
             reload()
@@ -761,9 +813,12 @@ final class InboxModel: ObservableObject {
     }
 
     func shutDown() async {
+        let loginTask = chromiumLoginTask
+        loginTask?.cancel()
         stopNotificationPolling()
         pause()
         await browser?.stop()
+        await loginTask?.value
     }
 
     private func pause() {

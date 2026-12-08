@@ -2,14 +2,15 @@
 
 [한국어](README.md)
 
-InstagramDM is a native macOS client for Instagram direct messages. It brings Instagram’s web inbox into a SwiftUI app and uses a local Chromium profile to connect to Instagram. It runs on macOS 14 or later on Apple Silicon and Intel Macs.
+InstagramDM is a native macOS client for Instagram direct messages. It brings Instagram’s web inbox into a SwiftUI app and bundles Chromium with a dedicated browser profile. It runs on macOS 14 or later on Apple Silicon and Intel Macs.
 
 ## Install and sign in
 
-1. Open the DMG and drag `InstagramDM.app` into **Applications**. [Download 0.2.0 for macOS](https://github.com/yeonfish6040/DM/releases/download/v0.2.0/InstagramDM-0.2.0-macOS.dmg)
+1. Open the DMG for your Mac and drag `InstagramDM.app` into **Applications**. [Apple Silicon](https://github.com/yeonfish6040/DM/releases/download/v0.2.1/InstagramDM-0.2.1-macOS-arm64.dmg) · [Intel](https://github.com/yeonfish6040/DM/releases/download/v0.2.1/InstagramDM-0.2.1-macOS-x86_64.dmg)
 2. On first launch, keep **System Language** or choose **English** or **한국어**. To change it later, open the InstagramDM menu and choose **Language…**.
-3. If the app cannot find Chrome, choose **Choose Chromium…** from the InstagramDM menu and select Chrome, Chrome for Testing, or Chromium.
-4. Choose **Log In to Instagram** and complete sign-in and any requested verification on the Instagram page in the app. Once the inbox loads, InstagramDM hands the session to Chromium.
+3. Choose **Log In to Instagram**. For a passkey on your phone, choose **Use a Passkey…**, then scan the QR code shown in Chromium. InstagramDM opens its inbox after sign-in.
+
+To use a separately installed browser, select it through **Choose Chromium…** in the InstagramDM menu. Direct access to Mac Passwords and the 1Password extension depends on the selected browser and how it is configured.
 
 ## Using the inbox
 
@@ -21,11 +22,11 @@ InstagramDM is a native macOS client for Instagram direct messages. It brings In
 
 ## Build from source
 
-Open `InstagramDM.xcodeproj` in Xcode and build the `InstagramDM` scheme. The app connects to the installed Chromium browser over a local pipe and stores its browser profile in `~/Library/Application Support/InstagramDM/Chromium`.
+Open `InstagramDM.xcodeproj` in Xcode and build the `InstagramDM` scheme. To bundle Chromium for a distribution build, run `bash scripts/embed-chromium.sh /path/to/InstagramDM.app arm64` before signing the outer app. Use `x86_64` for Intel builds. The bundle contains the browser’s source and license references under `Contents/Resources`. The app communicates with Chromium over a local pipe and stores its browser profiles in `~/Library/Application Support/InstagramDM`.
 
 ## Login and session handling
 
-The login window uses a temporary WebKit data store. Once Instagram opens the inbox, the app passes valid Instagram cookies for `instagram.com` and `www.instagram.com` to its Chromium profile. Your credentials and verification codes go through Instagram’s own login form. The additional verification options depend on your account. In-app passkey support is unverified.
+WebKit and Chromium sign-in use separate temporary browser storage. Once Instagram opens the inbox, the app transfers valid Instagram cookies for `instagram.com` and `www.instagram.com` to its messaging profile. Your credentials and verification codes go through Instagram’s own login form. The additional verification options depend on your account.
 
 To troubleshoot sign-in, inspect the macOS unified log for login events and the cookie handoff. The log records route paths and handoff results.
 

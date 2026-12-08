@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		7D7780655CAD4317A7B773A8 /* ChromiumLogin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D7780655CAD4317A7B773A7 /* ChromiumLogin.swift */; };
 		7D7780655CAD4317A7B773A4 /* AppLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D7780655CAD4317A7B773A3 /* AppLanguage.swift */; };
 		7D7780655CAD4317A7B773A6 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 7D7780655CAD4317A7B773A5 /* Localizable.xcstrings */; };
 		7D7780655CAD4317A7B773A2 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7D7780655CAD4317A7B773A1 /* Assets.xcassets */; };
@@ -23,6 +24,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		7D7780655CAD4317A7B773A7 /* ChromiumLogin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChromiumLogin.swift; sourceTree = "<group>"; };
 		7D7780655CAD4317A7B773A3 /* AppLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLanguage.swift; sourceTree = "<group>"; };
 		7D7780655CAD4317A7B773A5 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		7D7780655CAD4317A7B773A1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -79,6 +81,7 @@
 		6C61C62F4804D3E2157A7014 /* InstagramDM */ = {
 			isa = PBXGroup;
 			children = (
+				7D7780655CAD4317A7B773A7 /* ChromiumLogin.swift */,
 				7D7780655CAD4317A7B773A3 /* AppLanguage.swift */,
 				7D7780655CAD4317A7B773A5 /* Localizable.xcstrings */,
 				7D7780655CAD4317A7B773A1 /* Assets.xcassets */,
@@ -172,6 +175,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7D7780655CAD4317A7B773A8 /* ChromiumLogin.swift in Sources */,
 				7D7780655CAD4317A7B773A4 /* AppLanguage.swift in Sources */,
 				15D31D0A3E8B48CE97E492E6 /* MessageOptionsPanel.swift in Sources */,
 				945E7CBE25CD47A478F6F936 /* DevTools.swift in Sources */,
@@ -193,13 +197,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Bluetooth verifies that your phone is nearby when you sign in with a passkey.";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.2.1;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.yeonfish.InstagramDM;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.0;
@@ -212,13 +217,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Bluetooth verifies that your phone is nearby when you sign in with a passkey.";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.2.1;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.yeonfish.InstagramDM;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.0;

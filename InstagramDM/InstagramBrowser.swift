@@ -406,6 +406,10 @@ final class InstagramBrowser {
         guard parameters.count == instagram.count else {
             throw SessionError.unavailable("Could not verify the Instagram cookie scope.")
         }
+        try await importInstagramCookies(parameters)
+    }
+
+    func importInstagramCookies(_ parameters: [Fields]) async throws {
         do {
             _ = try await devTools.call("Storage.setCookies", ["cookies": parameters])
         } catch {

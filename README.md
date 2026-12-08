@@ -2,18 +2,19 @@
 
 [English](README.en.md)
 
-Instagram 웹 DM에 연결하는 macOS용 SwiftUI 앱입니다. macOS 14 이상과 Chromium 계열 브라우저가 필요합니다.
+Instagram 웹 DM에 연결하는 macOS용 SwiftUI 앱입니다. macOS 14 이상을 지원하며, 배포용 DMG에 Chromium이 포함됩니다.
 
 ## 설치와 실행
 
-1. DMG를 열고 `InstagramDM.app`을 **응용 프로그램**으로 드래그합니다. [0.2.0 다운로드](https://github.com/yeonfish6040/DM/releases/download/v0.2.0/InstagramDM-0.2.0-macOS.dmg)
+1. Mac에 맞는 DMG를 열고 `InstagramDM.app`을 **응용 프로그램**으로 드래그합니다. [Apple Silicon](https://github.com/yeonfish6040/DM/releases/download/v0.2.1/InstagramDM-0.2.1-macOS-arm64.dmg) · [Intel](https://github.com/yeonfish6040/DM/releases/download/v0.2.1/InstagramDM-0.2.1-macOS-x86_64.dmg)
 2. 처음 실행하면 앱 언어를 선택합니다. 기본값은 **시스템 언어**이며, **한국어** 또는 **English**를 직접 선택할 수도 있습니다. 이후에는 앱 메뉴의 **언어…**에서 변경합니다.
-3. Chrome이 자동으로 연결되지 않으면 **Chromium 선택…**에서 Chrome for Testing, Chrome 또는 Chromium 앱을 지정합니다.
-4. **Instagram 로그인**을 누르고 앱에 표시되는 Instagram 공식 페이지에서 로그인합니다. 추가 인증이 뜨면 같은 화면에서 완료합니다. 로그인 완료를 감지하면 앱이 받은편지함으로 이동하고 Chromium에 세션을 넘깁니다.
+3. **Instagram 로그인**을 누릅니다. 휴대폰 패스키를 사용하려면 **패스키로 로그인…**을 눌러 Chromium에서 Instagram의 QR 코드를 표시하고 휴대폰으로 스캔합니다. 로그인 후 앱이 받은편지함을 엽니다.
+
+별도로 설치한 브라우저는 앱 메뉴의 **Chromium 선택…**에서 지정할 수 있습니다. Mac 암호 앱에서 직접 인증하거나 1Password 확장을 사용하려면 해당 기능을 지원하고 설정이 완료된 브라우저를 선택합니다.
 
 소스에서 실행하려면 Xcode에서 `InstagramDM.xcodeproj`를 열고 `InstagramDM` 스킴을 빌드합니다.
 
-앱은 `~/Library/Application Support/InstagramDM/Chromium`에 자체 브라우저 프로필을 둡니다. 기본 브라우저 프로필과 별개이며, 앱과 Chromium은 로컬 파이프로 통신합니다.
+앱은 `~/Library/Application Support/InstagramDM`에 자체 브라우저 프로필을 둡니다. 기본 브라우저 프로필과 별개이며, 앱과 Chromium은 로컬 파이프로 통신합니다. 내장 브라우저 소스와 라이선스는 앱의 `Contents/Resources`에 포함됩니다.
 
 ## 로그인 화면과 세션 전달
 

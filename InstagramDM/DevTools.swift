@@ -31,16 +31,21 @@ final class DevTools {
     var onEvent: ((Fields) -> Void)?
     var onDisconnect: (() -> Void)?
 
-    func start(executable: URL, profile: URL) throws {
+    func start(executable: URL, profile: URL, loginURL: URL? = nil) throws {
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
         // Chrome reads CDP from fd 3 and writes NUL-delimited responses to fd 4.
         process.arguments = [
             "-c", "exec \"$@\" 3<&0 4>&1 </dev/null >/dev/null", "instagramdm-chromium",
-            executable.path, "--headless=new", "--remote-debugging-pipe",
+            executable.path, "--remote-debugging-pipe",
             "--user-data-dir=\(profile.path)", "--no-first-run", "--no-default-browser-check",
-            "--disable-background-networking", "--disable-extensions", "--disable-sync",
-            "--window-size=1280,900", "about:blank"
+            "--disable-background-networking", "--disable-sync"
         ]
+        if let loginURL {
+            process.arguments?.append(loginURL.absoluteString)
+        } else {
+            process.arguments?.append(contentsOf: ["--headless=new", "--disable-extensions",
+                                                    "--window-size=1280,900", "about:blank"])
+        }
         _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
         process.standardInput = input
         process.standardOutput = output

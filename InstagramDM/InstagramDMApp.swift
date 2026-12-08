@@ -38,6 +38,10 @@ struct InstagramDMApp: App {
                     .disabled(language == nil)
                 Button(selectedLanguage.text("Choose Chromium…")) { delegate.model.chooseBrowser() }
                     .disabled(language == nil)
+                if delegate.model.canUseBundledChromium {
+                    Button(selectedLanguage.text("Use Built-In Chromium")) { delegate.model.useBundledChromium() }
+                        .disabled(language == nil)
+                }
             }
             CommandGroup(after: .toolbar) {
                 Button((language ?? .system).text("Refresh")) { delegate.model.reload() }

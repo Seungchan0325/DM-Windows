@@ -54,6 +54,32 @@ enum LoginSession {
         return parameters
     }
 
+    static func instagramCookieParameters(from cookies: [Fields]) -> [Fields] {
+        cookies.compactMap { cookie in
+            guard let domain = cookie["domain"] as? String,
+                  ["instagram.com", "www.instagram.com"].contains(normalizedDomain(domain)),
+                  cookie["partitionKey"] == nil,
+                  let path = cookie["path"] as? String, path.hasPrefix("/"),
+                  let name = cookie["name"] as? String, let value = cookie["value"] as? String else { return nil }
+            var url = URLComponents()
+            url.scheme = "https"
+            url.host = normalizedDomain(domain)
+            url.path = path
+            guard let scope = url.url else { return nil }
+            var parameters: Fields = ["name": name, "value": value, "url": scope.absoluteString, "path": path]
+            if domain.hasPrefix(".") { parameters["domain"] = domain }
+            for key in ["secure", "httpOnly"] { parameters[key] = cookie[key] as? Bool }
+            if let sameSite = cookie["sameSite"] as? String, ["Strict", "Lax", "None"].contains(sameSite) {
+                parameters["sameSite"] = sameSite
+            }
+            if let expiry = cookie["expires"] as? Double, expiry > 0 {
+                guard expiry > Date().timeIntervalSince1970 else { return nil }
+                parameters["expires"] = expiry
+            }
+            return parameters
+        }
+    }
+
     private static func normalizedDomain(_ domain: String) -> String {
         domain.hasPrefix(".") ? String(domain.dropFirst()).lowercased() : domain.lowercased()
     }

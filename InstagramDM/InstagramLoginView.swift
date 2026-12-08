@@ -17,6 +17,11 @@ struct InstagramLoginView: View {
                 }
                 Spacer()
                 if model.importingSession { ProgressView().controlSize(.small) }
+                Button("Use a Passkey…") {
+                    pageError = nil
+                    model.beginChromiumLogin()
+                }
+                    .disabled(model.importingSession || model.showingChromiumLogin)
                 Button("Cancel") { model.cancelLogin() }.disabled(model.importingSession)
             }
             .padding(14)
@@ -35,12 +40,20 @@ struct InstagramLoginView: View {
                 .padding(12)
                 Divider()
             }
-            InstagramLoginPage(
-                onSession: { await model.importSession($0) },
-                onFailure: { pageError = $0 },
-                onHost: { website = $0 }
-            )
-            .id(attempt)
+            if model.showingChromiumLogin {
+                VStack(spacing: 12) {
+                    ProgressView().controlSize(.small)
+                    Text("Complete sign-in in the Chromium window.")
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                InstagramLoginPage(
+                    onSession: { await model.importSession($0) },
+                    onFailure: { pageError = $0 },
+                    onHost: { website = $0 }
+                )
+                .id(attempt)
+            }
         }
     }
 }
