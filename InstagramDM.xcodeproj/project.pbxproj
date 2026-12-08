@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		7D7780655CAD4317A7B773A2 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7D7780655CAD4317A7B773A1 /* Assets.xcassets */; };
 		15D31D0A3E8B48CE97E492E6 /* MessageOptionsPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A18224FE960740DA88127E07 /* MessageOptionsPanel.swift */; };
 		2291864D4B3BD516C7688ED6 /* InboxModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FF62FA085E2CEB569474848 /* InboxModel.swift */; };
 		40FE95C971C8164E4CAA8E46 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8002868C4078C307334741B6 /* Cocoa.framework */; };
@@ -20,6 +21,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		7D7780655CAD4317A7B773A1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A18224FE960740DA88127E07 /* MessageOptionsPanel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MessageOptionsPanel.swift; sourceTree = "<group>"; };
 		04168DCD957A9AAC65D8D6B7 /* InstagramDMApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InstagramDMApp.swift; sourceTree = "<group>"; };
 		162863E2E4DE702165DB7D79 /* DMPage.js */ = {isa = PBXFileReference; includeInIndex = 1; path = DMPage.js; sourceTree = "<group>"; };
@@ -73,6 +75,7 @@
 		6C61C62F4804D3E2157A7014 /* InstagramDM */ = {
 			isa = PBXGroup;
 			children = (
+				7D7780655CAD4317A7B773A1 /* Assets.xcassets */,
 				162863E2E4DE702165DB7D79 /* DMPage.js */,
 				49007E99F2611CF08666D4B8 /* DevTools.swift */,
 				1FF62FA085E2CEB569474848 /* InboxModel.swift */,
@@ -149,6 +152,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7D7780655CAD4317A7B773A2 /* Assets.xcassets in Resources */,
 				F8D1E690099BED5E700FB800 /* DMPage.js in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -178,14 +182,15 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.yeonfish.InstagramDM;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.0;
@@ -196,14 +201,15 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.yeonfish.InstagramDM;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.0;
