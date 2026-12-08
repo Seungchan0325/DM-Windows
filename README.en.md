@@ -6,7 +6,7 @@ InstagramDM is a native macOS client for Instagram direct messages. It brings In
 
 ## Install and sign in
 
-1. Open the DMG and drag `InstagramDM.app` into **Applications**. [Download 0.1.0 for macOS](https://github.com/yeonfish6040/DM/releases/download/v0.1.0/InstagramDM-0.1.0-macOS.dmg)
+1. Open the DMG and drag `InstagramDM.app` into **Applications**. [Download 0.2.0 for macOS](https://github.com/yeonfish6040/DM/releases/download/v0.2.0/InstagramDM-0.2.0-macOS.dmg)
 2. On first launch, keep **System Language** or choose **English** or **한국어**. To change it later, open the InstagramDM menu and choose **Language…**.
 3. If the app cannot find Chrome, choose **Choose Chromium…** from the InstagramDM menu and select Chrome, Chrome for Testing, or Chromium.
 4. Choose **Log In to Instagram** and complete sign-in and any requested verification on the Instagram page in the app. Once the inbox loads, InstagramDM hands the session to Chromium.
