@@ -62,7 +62,7 @@ function createWindow(): void {
     height: 620,
     minWidth: 700,
     minHeight: 470,
-    show: false,
+    show: true,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#151E1B' : '#F2F6F3',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     titleBarStyle: 'hidden',
@@ -111,7 +111,11 @@ function createWindow(): void {
   win.on('minimize', () => controller?.updateFocus(false));
   win.on('restore', () => controller?.updateFocus(win.isFocused()));
   win.once('ready-to-show', () => {
-    win.show();
+    if (!win.isVisible()) win.show();
+    controller?.updateFocus(win.isFocused());
+  });
+  win.webContents.once('did-finish-load', () => {
+    if (!win.isVisible()) win.show();
     controller?.updateFocus(win.isFocused());
   });
   win.on('closed', () => {
