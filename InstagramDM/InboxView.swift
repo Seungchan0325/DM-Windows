@@ -651,9 +651,9 @@ struct InboxView: View {
         let status: LocalizedStringKey = receipt.read
             ? (receipt.readers.isEmpty ? "Read" : "Read by \(receipt.readers.joined(separator: ", "))")
             : "Sent"
-        return Image(systemName: "checkmark")
-            .font(.system(size: 9, weight: .semibold))
-            .foregroundStyle(receipt.read ? palette.connected : palette.muted.opacity(0.62))
+        return Image(systemName: receipt.read ? "checkmark" : "circle")
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(receipt.read ? palette.connected : palette.muted)
             .frame(width: 12)
             .help(status)
             .accessibilityLabel(status)

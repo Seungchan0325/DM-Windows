@@ -268,15 +268,17 @@ extension Message {
         for index in 0..<best.length {
             let old = cached[index]
             let incoming = window[best.start + index]
+            let exactMatch = incoming.browserLocator == old.browserLocator
+                || (incoming.itemID != nil && incoming.itemID == old.itemID)
             var updated = refreshMatched ? incoming : old
             updated.browserID = incoming.browserLocator == old.id ? nil : incoming.browserLocator
             updated.id = old.id
-            updated.itemID = incoming.itemID ?? old.itemID
+            updated.itemID = incoming.itemID ?? (exactMatch ? old.itemID : nil)
             updated.historyOffset = incoming.historyOffset
             updated.quote = incoming.quote ?? old.quote
             updated.senderKey = incoming.senderKey ?? old.senderKey
-            updated.seen = incoming.seen || old.seen
-            updated.readers = Set(incoming.readers).union(old.readers).sorted()
+            updated.seen = incoming.seen || (exactMatch && old.seen)
+            updated.readers = Set(incoming.readers).union(exactMatch ? old.readers : []).sorted()
             joined[best.start + index] = updated
         }
         return joined

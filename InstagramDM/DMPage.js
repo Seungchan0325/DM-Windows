@@ -152,6 +152,9 @@
         return { seen: genericReceipt.test(value), readers: [] };
     };
 
+    const inlineReceipt = (node) => node.hasAttribute('data-read-by')
+        || (!!label(node) && label(node) !== text(node));
+
     const messageNodes = '[data-message-id], [data-item-id], [role="article"], [role="row"]';
     const messageList = () => document.querySelector('[data-pagelet="IGDMessagesList"]');
     const messageIdentityKey = '__instagramDMMessageIdentity';
@@ -367,7 +370,8 @@
             .forEach(node => node.remove());
         all(controls, clone).filter(node => isReactionSummary(node) || reactionAction.test(messageActionLabel(node))
             || replyAction.test(messageActionLabel(node))).forEach(node => node.remove());
-        all(receiptLabels, clone).filter(node => readReceipt(node).seen).forEach(node => node.remove());
+        all(receiptLabels, clone).filter(node => inlineReceipt(node) && readReceipt(node).seen)
+            .forEach(node => node.remove());
         all('br', clone).forEach(node => node.replaceWith(document.createTextNode('\n')));
         return text(clone);
     };
@@ -396,26 +400,35 @@
         return null;
     };
 
-    const standaloneReceipts = (node) => [node, ...all(receiptLabels, node)]
-        .filter(item => visible(item) && !item.closest('[data-igd-message-actions-hidden], ' + quoteMarkup))
-        .map(readReceipt);
+    const isAfterMessage = (node, bottom, nextTop) => {
+        const rect = node.getBoundingClientRect();
+        return rect.top >= bottom - 2 && rect.top <= bottom + 40 && rect.bottom <= nextTop + 2;
+    };
 
-    const receiptsForMessage = (row, content, list) => {
+    const standaloneReceipts = (node) => {
+        if (!visible(node) || node.matches(messageNodes) || node.querySelector(messageNodes)
+            || node.closest('[data-igd-message-actions-hidden], ' + quoteMarkup)) return [];
+        const receipts = [node, ...all(receiptLabels, node)]
+            .filter(item => visible(item) && !item.closest('[data-igd-message-actions-hidden], ' + quoteMarkup))
+            .map(readReceipt).filter(receipt => receipt.seen);
+        if (!receipts.length && genericReceipt.test(text(node))) return [{ seen: true, readers: [] }];
+        return receipts;
+    };
+
+    const receiptsForMessage = (row, content, list, bottom, nextTop, inspectFooter) => {
         const receipts = [row, ...all(receiptLabels, row)].filter(node =>
             visible(node) && !node.closest('[data-igd-message-actions-hidden], ' + quoteMarkup)
-            && (node.hasAttribute('data-read-by') || (node !== row && (!content.contains(node)
-                || (label(node) !== text(node) && !!readReceipt(node).readers.length))))
-        ).map(readReceipt);
-        const bottom = row.getBoundingClientRect().bottom;
+            && (node.hasAttribute('data-read-by') || (node !== row && (!content.contains(node) || inlineReceipt(node))))
+        ).map(readReceipt).filter(receipt => receipt.seen);
         for (let owner = row, depth = 0; owner.parentElement && owner !== list && depth < 5; depth++, owner = owner.parentElement) {
             if (all(messageNodes, owner).some(node => !row.contains(node) && !node.contains(row))) break;
             for (const sibling of [owner.nextElementSibling, owner.previousElementSibling]) {
-                if (!sibling || sibling.matches(messageNodes) || sibling.querySelector(messageNodes) || !visible(sibling)) continue;
-                const distance = sibling.getBoundingClientRect().top - bottom;
-                if (distance < -2 || distance > 40) continue;
-                receipts.push(...standaloneReceipts(sibling));
-                if (genericReceipt.test(text(sibling))) receipts.push({ seen: true, readers: [] });
+                if (sibling && isAfterMessage(sibling, bottom, nextTop)) receipts.push(...standaloneReceipts(sibling));
             }
+        }
+        if (inspectFooter && !receipts.length) {
+            const footer = [...(list.querySelector(':scope > div > div')?.children || [])];
+            receipts.push(...footer.filter(node => isAfterMessage(node, bottom, nextTop)).flatMap(standaloneReceipts));
         }
         return receipts;
     };
@@ -441,7 +454,7 @@
         const firstVisible = historyOffset > 0 && viewport ? outerRows.findIndex(({ rect }) =>
             rect.height > 0 && rect.bottom >= viewport.top && rect.top <= viewport.bottom) : -1;
         const start = firstVisible >= 0 ? Math.max(0, firstVisible - 40) : Math.max(0, outerRows.length - 150);
-        const result = outerRows.slice(start, start + 150).flatMap(({ row }) => {
+        return outerRows.slice(start, start + 150).flatMap(({ row, rect }, index) => {
             const labelIDs = (row.getAttribute('aria-labelledby') || '').trim().split(/\s+/).filter(Boolean);
             const labelledContent = labelIDs.map(id => document.getElementById(id)).find(node => node && row.contains(node));
             const content = row.querySelector('[data-message-text]') || labelledContent
@@ -460,7 +473,10 @@
             const sender = row.getAttribute('data-sender');
             const senderKey = senderID ? 'id:' + senderID
                 : !sender && person?.handle ? 'handle:' + person.handle.toLowerCase() : null;
-            const receipts = outgoing ? receiptsForMessage(row, content, list) : [];
+            const next = outerRows[start + index + 1];
+            const inspectFooter = hasDedicatedList && historyOffset <= 1 && !next;
+            const receipts = outgoing ? receiptsForMessage(row, content, list, rect.bottom,
+                next?.rect.top ?? Infinity, inspectFooter) : [];
             const key = JSON.stringify([labelledContent?.id, body, outgoing,
                 attachments.map(attachment => [attachment.kind,
                     assetPath(attachment.thumbnailURL || attachment.sourceURL)])]);
@@ -481,20 +497,6 @@
             }];
         });
 
-        if (hasDedicatedList && historyOffset <= 1 && result.length) {
-            const lastRow = outerRows.at(-1);
-            const footerNodes = [...(list.querySelector(':scope > div > div')?.children || [])].filter(node =>
-                !node.matches(messageNodes) && !node.querySelector(messageNodes)
-                && node.getBoundingClientRect().top >= lastRow.rect.bottom - 1);
-            const read = footerNodes.flatMap(standaloneReceipts);
-            const last = result.at(-1);
-            if (last.outgoing && (footerNodes.some(node => visible(node) && genericReceipt.test(text(node)))
-                || read.some(item => item.seen))) {
-                last.seen = true;
-                last.readers = [...new Set([...last.readers, ...read.flatMap(item => item.readers)])];
-            }
-        }
-        return result;
     };
 
     const assetPath = (url) => url ? new URL(url).pathname : null;

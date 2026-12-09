@@ -17,7 +17,7 @@ To use a separately installed browser, select it through **Choose Chromium…** 
 - Search conversations and scroll to load more. Scroll up in a conversation to load earlier messages and keep your reading position.
 - Send text, photos, videos, and stickers. Use the controls next to a message to reply or add a reaction.
 - Click a photo or video to preview it in the app. Reels open in your default browser.
-- A gray check marks the latest sent message awaiting read confirmation. A green check marks the last message confirmed as read.
+- An empty circle marks the latest sent message until a read receipt arrives. A check mark identifies the last message confirmed as read.
 - Allow macOS notifications to see a preview of a new unread message when Instagram provides one. While the app is in the background, it checks the inbox from a separate Chromium tab without opening the conversation for the notification.
 
 ## Build from source
