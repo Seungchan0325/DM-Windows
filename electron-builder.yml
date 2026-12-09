@@ -11,10 +11,6 @@ extraResources:
     to: DMPage.js
   - from: resources/icons
     to: icons
-  - from: resources/chromium
-    to: chromium
-    filter:
-      - "**/*"
 win:
   target:
     - target: nsis
@@ -24,7 +20,9 @@ win:
       arch:
         - x64
   icon: resources/icons/icon.ico
+  signAndEditExecutable: true
 nsis:
+  artifactName: InstagramDM-${version}-Windows-x64-setup.exe
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true

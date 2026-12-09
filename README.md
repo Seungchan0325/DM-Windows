@@ -8,6 +8,10 @@ Instagram 웹 DM에 연결하는 Windows용 Electron(TypeScript + React) 데스�
 
 ## 설치와 실행
 
+### Windows 실행 파일 다운로드 (v0.1.0)
+- [설치 파일 (NSIS, x64)](https://github.com/Seungchan0325/DM-Windows/releases/download/v0.1.0/InstagramDM-0.1.0-Windows-x64-setup.exe)
+- [포터블 (단일 실행 파일, x64)](https://github.com/Seungchan0325/DM-Windows/releases/download/v0.1.0/InstagramDM-0.1.0-Windows-x64-portable.exe)
+
 ### 소스에서 실행
 Node.js 20 이상이 필요합니다.
 

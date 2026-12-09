@@ -1,7 +1,7 @@
 {
   "name": "instagramdm-windows",
   "productName": "InstagramDM",
-  "version": "0.2.1",
+  "version": "0.1.0",
   "description": "Windows desktop client for Instagram Web DMs over local Chromium DevTools pipe",
   "main": "dist-main/main/index.js",
   "author": "yeonfish6040",

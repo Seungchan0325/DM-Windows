@@ -6,6 +6,12 @@
 
 A Windows desktop client for Instagram Web DMs built with Electron, TypeScript, and React. Preserves the original app's local-pipe Chrome DevTools Protocol architecture, isolated browser profile, focus-aware read-receipt protection, and DM page parser (`resources/DMPage.js`).
 
+## Download & Running
+
+### Windows Binaries (v0.1.0)
+- [Installer (NSIS, x64)](https://github.com/Seungchan0325/DM-Windows/releases/download/v0.1.0/InstagramDM-0.1.0-Windows-x64-setup.exe)
+- [Portable (.exe, x64)](https://github.com/Seungchan0325/DM-Windows/releases/download/v0.1.0/InstagramDM-0.1.0-Windows-x64-portable.exe)
+
 ## Building & Running
 
 Requires Node.js 20+.
