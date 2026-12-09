@@ -1,0 +1,35 @@
+appId: dev.yeonfish.InstagramDM
+productName: InstagramDM
+directories:
+  output: release
+files:
+  - dist-main/**/*
+  - dist-renderer/**/*
+  - package.json
+extraResources:
+  - from: resources/DMPage.js
+    to: DMPage.js
+  - from: resources/icons
+    to: icons
+  - from: resources/chromium
+    to: chromium
+    filter:
+      - "**/*"
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  icon: resources/icons/icon.ico
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: InstagramDM
+portable:
+  artifactName: InstagramDM-${version}-Windows-x64-portable.exe

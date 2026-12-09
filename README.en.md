@@ -1,35 +1,50 @@
-# InstagramDM
+# InstagramDM (Windows)
 
 [한국어](README.md)
 
-InstagramDM is a native macOS client for Instagram direct messages. It brings Instagram’s web inbox into a SwiftUI app and bundles Chromium with a dedicated browser profile. It runs on macOS 14 or later on Apple Silicon and Intel Macs.
+A Windows desktop client for Instagram Web DMs built with Electron, TypeScript, and React. Ported from the macOS SwiftUI app, preserving its local-pipe Chrome DevTools Protocol architecture, isolated browser profile, focus-aware read-receipt protection, and DM page parser (`resources/DMPage.js`).
 
-## Install and sign in
+## Building & Running
 
-1. Open the DMG for your Mac and drag `InstagramDM.app` into **Applications**. [Apple Silicon](https://github.com/yeonfish6040/DM/releases/download/v0.2.1/InstagramDM-0.2.1-macOS-arm64.dmg) · [Intel](https://github.com/yeonfish6040/DM/releases/download/v0.2.1/InstagramDM-0.2.1-macOS-x86_64.dmg)
-2. On first launch, keep **System Language** or choose **English** or **한국어**. To change it later, open the InstagramDM menu and choose **Language…**.
-3. Choose **Log In to Instagram**. For a passkey on your phone, choose **Use a Passkey…**, then scan the QR code shown in Chromium. InstagramDM opens its inbox after sign-in.
+Requires Node.js 20+.
 
-To use a separately installed browser, select it through **Choose Chromium…** in the InstagramDM menu. Direct access to Mac Passwords and the 1Password extension depends on the selected browser and how it is configured.
-
-## Using the inbox
-
-- Search conversations and scroll to load more. Scroll up in a conversation to load earlier messages and keep your reading position.
-- Send text, photos, videos, and stickers. Use the controls next to a message to reply or add a reaction.
-- Click a photo or video to preview it in the app. Reels open in your default browser.
-- An empty circle marks the latest sent message until a read receipt arrives. A check mark identifies the last message confirmed as read.
-- Allow macOS notifications to see a preview of a new unread message when Instagram provides one. While the app is in the background, it checks the inbox from a separate Chromium tab without opening the conversation for the notification.
-
-## Build from source
-
-Open `InstagramDM.xcodeproj` in Xcode and build the `InstagramDM` scheme. To bundle Chromium for a distribution build, run `bash scripts/embed-chromium.sh /path/to/InstagramDM.app arm64` before signing the outer app. Use `x86_64` for Intel builds. The bundle contains the browser’s source and license references under `Contents/Resources`. The app communicates with Chromium over a local pipe and stores its browser profiles in `~/Library/Application Support/InstagramDM`.
-
-## Login and session handling
-
-WebKit and Chromium sign-in use separate temporary browser storage. Once Instagram opens the inbox, the app transfers valid Instagram cookies for `instagram.com` and `www.instagram.com` to its messaging profile. Your credentials and verification codes go through Instagram’s own login form. The additional verification options depend on your account.
-
-To troubleshoot sign-in, inspect the macOS unified log for login events and the cookie handoff. The log records route paths and handoff results.
-
-```sh
-log show --last 1h --predicate 'subsystem == "dev.yeonfish.InstagramDM" AND category == "LoginFlow"'
+```powershell
+npm install
+npm run start
 ```
+
+Development mode (Vite HMR + Electron):
+
+```powershell
+npm run dev
+```
+
+Build Windows NSIS installer and portable `.exe`:
+
+```powershell
+npm run dist:win
+```
+
+### Bundling Chromium (Optional)
+Out of the box, InstagramDM automatically detects installed **Google Chrome**, **Microsoft Edge**, **Brave**, or **Chromium** on Windows. To bundle a standalone Windows Chromium build into `resources/chromium`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/embed-chromium.ps1 -ZipPath C:\path\to\ungoogled-chromium-win64.zip
+```
+
+## First Launch & Sign-In
+
+1. Choose the app language on first launch (**System Language**, **한국어**, or **English**). You can change it later from the top-left menu under **Language…**.
+2. Click **Log In to Instagram**. To use a phone passkey, click **Use a Passkey…** to open a visible Chromium login window and scan Instagram's QR code.
+3. To use a specific browser executable, choose **Choose Chromium…** in the app menu or pass `--chromium <path>` on launch.
+
+Browser profiles are stored separately under `%APPDATA%\InstagramDM\Profiles`. Communication with Chromium uses `--remote-debugging-pipe` (Windows CRT stdio fd 3/4) with no TCP debugging port exposed.
+
+## Features
+
+- Inbox list, conversation search, infinite scroll pagination, and message transcript view
+- Sender grouping, typing indicator, upward history pagination with scroll anchor preservation
+- Read receipts from DOM and `/api/v1/direct_v2/` JSON responses plus WebSocket frame counting
+- Focus-aware tab freezing (`Page.setWebLifecycleState`) with background Windows Toast notifications via an isolated inbox tab
+- Photo/video preview & in-app playback, photo/video/sticker sending, quoted replies, emoji reactions, right-click menu, and Instagram message options modal
+- Automatic Windows light/dark theme adaptation and English/Korean localization

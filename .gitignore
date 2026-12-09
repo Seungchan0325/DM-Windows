@@ -1,5 +1,9 @@
+node_modules/
+dist-main/
+dist-renderer/
+dist-test/
+release/
+resources/chromium/
+*.log
 .DS_Store
-DerivedData/
-build/
-xcuserdata/
-*.xcuserstate
+Thumbs.db
