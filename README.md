@@ -2,7 +2,9 @@
 
 [English](README.en.md)
 
-Instagram 웹 DM에 연결하는 Windows용 Electron(TypeScript + React) 데스크톱 앱입니다. Windows 10/11을 지원하며, macOS 원본 앱의 로컬 파이프 CDP 통신·세션 분리·포커스 기반 읽음 방지·DM 파서(`resources/DMPage.js`)를 Windows 환경으로 포팅했습니다.
+> 이 프로젝트는 [yeonfish6040/DM](https://github.com/yeonfish6040/DM)(macOS용 SwiftUI 앱)을 포크하여 Windows용으로 포팅한 버전입니다.
+
+Instagram 웹 DM에 연결하는 Windows용 Electron(TypeScript + React) 데스크톱 앱입니다. Windows 10/11을 지원하며, 원본 macOS 앱의 로컬 파이프 CDP 통신·세션 분리·포커스 기반 읽음 방지·DM 파서(`resources/DMPage.js`)를 Windows 환경으로 포팅했습니다.
 
 ## 설치와 실행
 

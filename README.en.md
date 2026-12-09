@@ -2,7 +2,9 @@
 
 [한국어](README.md)
 
-A Windows desktop client for Instagram Web DMs built with Electron, TypeScript, and React. Ported from the macOS SwiftUI app, preserving its local-pipe Chrome DevTools Protocol architecture, isolated browser profile, focus-aware read-receipt protection, and DM page parser (`resources/DMPage.js`).
+> Forked and ported to Windows from [yeonfish6040/DM](https://github.com/yeonfish6040/DM) (macOS SwiftUI app).
+
+A Windows desktop client for Instagram Web DMs built with Electron, TypeScript, and React. Preserves the original app's local-pipe Chrome DevTools Protocol architecture, isolated browser profile, focus-aware read-receipt protection, and DM page parser (`resources/DMPage.js`).
 
 ## Building & Running
 
